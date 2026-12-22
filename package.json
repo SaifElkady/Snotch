@@ -1,11 +1,36 @@
 {
   "name": "snotch",
-  "version": "2.0.0",
-  "description": "Snotch - interactive notch-style island for Windows",
+  "version": "1.0.0",
+  "description": "A hover-to-open notch-style island for Windows 10/11 with media controls, tasks, timers, prayer times, clipboard history, and system stats.",
   "main": "main.js",
+  "author": "Saif Elkady",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/snotch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/OWNER/snotch/issues"
+  },
+  "homepage": "https://github.com/OWNER/snotch#readme",
+  "keywords": [
+    "electron",
+    "windows",
+    "notch",
+    "dynamic-island",
+    "productivity",
+    "prayer-times",
+    "pomodoro"
+  ],
+  "engines": {
+    "node": ">=18.18.0"
+  },
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win portable"
+    "build": "electron-builder --win --publish never",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "build": {
     "appId": "com.saif.snotch",
@@ -15,26 +40,54 @@
       "preload.js",
       "index.html",
       "styles.css",
-      "js",
+      "js/**/*",
       "media.ps1",
       "stats.ps1",
       "audio.ps1",
       "keys.ps1",
-      "fonts",
-      "assets"
+      "fonts/**/*",
+      "assets/**/*"
     ],
     "asarUnpack": [
       "assets/**"
     ],
     "win": {
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Snotch-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "Snotch-${version}-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Snotch"
     }
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.5.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
+    "electron-builder": "^25.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3"
   }
 }

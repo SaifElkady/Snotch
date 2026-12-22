@@ -27,7 +27,7 @@ Screenshots and a short GIF are planned under [`docs/`](docs/README.md). Add cap
 ## Requirements
 
 - Windows 10 or Windows 11
-- Node.js 18 or newer and npm (for running from source and building)
+- Node.js 18.18 or newer and npm (for running from source and building)
 - Windows PowerShell 5.1 (included with Windows 10/11)
 
 The app itself needs no Python, no database, and no cloud account.

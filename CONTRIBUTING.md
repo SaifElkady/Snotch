@@ -13,7 +13,7 @@ Thanks for taking the time to improve Snotch. This project is a Windows Electron
 Requirements:
 
 - Windows 10 or 11
-- Node.js 18 or newer and npm
+- Node.js 18.18 or newer and npm
 - Windows PowerShell 5.1
 
 ```powershell
