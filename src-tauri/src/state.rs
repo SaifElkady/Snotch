@@ -3,6 +3,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
+use crate::recorder::RecorderPhase;
+
 pub const DEFAULT_ISLAND_W: i32 = 620;
 pub const DEFAULT_ISLAND_H: i32 = 380;
 
@@ -28,6 +30,10 @@ pub struct AppState {
     pub quitting: AtomicBool,
     /// Last observed monitor layout signature (used to detect display changes).
     pub displays_sig: Mutex<String>,
+    /// Native recorder lifecycle phase.
+    pub rec_phase: Mutex<RecorderPhase>,
+    /// Output path of the active recording, if any.
+    pub rec_file: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -52,6 +58,8 @@ impl AppState {
             cursor_rect: Mutex::new((0, 0, 1.0)),
             quitting: AtomicBool::new(false),
             displays_sig: Mutex::new(String::new()),
+            rec_phase: Mutex::new(RecorderPhase::Idle),
+            rec_file: Mutex::new(None),
         }
     }
 
@@ -73,6 +81,22 @@ impl AppState {
 
     pub fn is_quitting(&self) -> bool {
         self.quitting.load(Ordering::SeqCst)
+    }
+
+    /// Stops a recording if one is active (used when the window/app is closing).
+    /// Returns the output file path if a recording was stopped.
+    pub fn recorder_stop(&self) -> Option<String> {
+        let mut phase = self.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+        if *phase != RecorderPhase::Recording {
+            return None;
+        }
+        let file = self
+            .rec_file
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        *phase = RecorderPhase::Stopped;
+        file
     }
 }
 

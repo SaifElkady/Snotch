@@ -813,6 +813,53 @@ bridge.onMedia((d) => {
   applyArt();
   upd();
 });
+/* recorder lifecycle: recording / stopped / error events */
+let recPhase = null,
+  recElapsed = 0,
+  recFile = null,
+  recError = null,
+  recTimer = null;
+function setRecStatus() {
+  const el = $("#rectatus");
+  if (!el) return;
+  if (recPhase === "recording") {
+    el.textContent =
+      t("recRecording") + " · " + t("recElapsed", { s: Math.floor(recElapsed / 1000) });
+  } else if (recPhase === "stopped") {
+    el.textContent = t("recStopped") + (recFile ? " · " + recFile : "");
+  } else if (recPhase === "error") {
+    el.textContent = t("recError") + " · " + (recError || "");
+  } else {
+    el.textContent = "";
+  }
+}
+function startRecTimer() {
+  clearInterval(recTimer);
+  recTimer = setInterval(() => {
+    recElapsed += 1000;
+    setRecStatus();
+  }, 1000);
+}
+bridge.onEvent("recording", () => {
+  recPhase = "recording";
+  recElapsed = 0;
+  recFile = null;
+  recError = null;
+  startRecTimer();
+  setRecStatus();
+});
+bridge.onEvent("stopped", (e) => {
+  clearInterval(recTimer);
+  recPhase = "stopped";
+  recFile = e && e.file ? e.file : null;
+  setRecStatus();
+});
+bridge.onEvent("error", (e) => {
+  clearInterval(recTimer);
+  recPhase = "error";
+  recError = e && e.message ? e.message : "";
+  setRecStatus();
+});
 navigator.getBattery?.().then((b) => {
   bat = b;
 });

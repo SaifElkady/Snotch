@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("api", {
   volume: (d) => ipcRenderer.send("volume", d),
   getVolume: () => ipcRenderer.invoke("volume-get"),
   detectLocation: () => ipcRenderer.invoke("detect-location"),
+  recStart: () => Promise.resolve(false),
+  recStop: () => Promise.resolve(false),
   onStats: (cb) => ipcRenderer.on("stats", (e, d) => cb(d)),
   onClip: (cb) => ipcRenderer.on("clip", (e, t) => cb(t)),
   onClipSkip: (cb) => ipcRenderer.on("clip-skip", () => cb()),

@@ -100,7 +100,7 @@ const V = {
         ([k, ic, n]) =>
           `<button class="tile fx ${k === "awake" && awake ? "sel" : ""}" data-tool="${k}"><i class="fa-solid ${ic}"></i>${n}</button>`,
       )
-      .join("")}</div>`,
+      .join("")}<div id="rectatus"></div>`,
   mon: () => monView(),
   set: () => `<div class="setcards">
     <section class="scard">
@@ -455,10 +455,19 @@ const B = {
       const b = e.target.closest("[data-tool]");
       if (!b) return;
       const k = b.dataset.tool;
-      if (k === "shot" || k === "rec") {
+      if (k === "shot") {
         held = true;
         open();
         setTimeout(() => bridge.tool(k), 450);
+        return;
+      }
+      if (k === "rec") {
+        held = true;
+        open();
+        setTimeout(() => {
+          if (recPhase === "recording") bridge.recStop();
+          else bridge.recStart();
+        }, 450);
         return;
       } // collapse first so the island isn't in the shot
       bridge.tool(k).then((v) => {

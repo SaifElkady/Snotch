@@ -5,6 +5,7 @@ pub mod input;
 pub mod location;
 pub mod media;
 pub mod media_logic;
+pub mod recorder;
 pub mod state;
 pub mod stats;
 pub mod tray;
@@ -20,6 +21,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
 use bounds::DisplayInfo;
+use recorder::{RecorderEvent, RecorderPhase};
 use state::AppState;
 
 fn update_selected_display(app: &AppHandle, id: &str) {
@@ -174,6 +176,55 @@ fn clip_pause(app: AppHandle, paused: bool) {
 }
 
 #[tauri::command]
+fn rec_start(app: AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+    if *phase == RecorderPhase::Recording || *phase == RecorderPhase::Error {
+        return false;
+    }
+    let file = recorder::recording_file_name(std::time::SystemTime::now());
+    *phase = RecorderPhase::Recording;
+    *state
+        .rec_file
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(file.to_string_lossy().to_string());
+    drop(phase);
+    let _ = app.emit("recording", RecorderEvent::recording());
+    true
+}
+
+#[tauri::command]
+fn rec_stop(app: AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+    if *phase != RecorderPhase::Recording {
+        return false;
+    }
+    let file = state
+        .rec_file
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    *phase = RecorderPhase::Stopped;
+    drop(phase);
+    let _ = app.emit("stopped", RecorderEvent::stopped(file));
+    true
+}
+
+#[tauri::command]
+fn rec_fail(app: AppHandle, message: String) -> bool {
+    let state = app.state::<AppState>();
+    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+    if *phase != RecorderPhase::Recording {
+        return false;
+    }
+    *phase = RecorderPhase::Error;
+    drop(phase);
+    let _ = app.emit("error", RecorderEvent::error(message));
+    true
+}
+
+#[tauri::command]
 fn volume(app: AppHandle, dir: i32) {
     if dir != 0 {
         input::queue_volume(app, dir);
@@ -268,6 +319,8 @@ pub fn run() {
             if let WindowEvent::CloseRequested { .. } = event {
                 let app = win.app_handle().clone();
                 let state = app.state::<AppState>();
+                let file = state.recorder_stop();
+                let _ = app.emit("stopped", RecorderEvent::stopped(file));
                 state.quitting.store(true, Ordering::SeqCst);
                 app.exit(0);
             }
@@ -292,6 +345,9 @@ pub fn run() {
             volume,
             volume_get,
             detect_location,
+            rec_start,
+            rec_stop,
+            rec_fail,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Snotch")
