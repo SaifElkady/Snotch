@@ -98,9 +98,9 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 10 — Auto open on startup
 
-- [ ] Settings toggle + tray menu use `tauri-plugin-autostart`.
-- [ ] Startup preference persists across restarts and is verified.
-- [ ] Documented as fulfilling both the Phase 1 autostart plugin and Phase 10.
+- [x] Settings toggle + tray menu use `tauri-plugin-autostart`. _(`startup_set` calls `autolaunch().enable()/disable()`; the tray check item toggles the same and rebuilds the menu.)_
+- [ ] Startup preference persists across restarts and is verified. _(Persistence is provided by the plugin's OS-level entry and both UI surfaces read `is_enabled()`; the toggle still needs a manual click-through.)_
+- [x] Documented as fulfilling both the Phase 1 autostart plugin and Phase 10.
 
 ## Phase 11 — Update on GitHub
 

@@ -284,6 +284,28 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - Screenshots and a GIF are still placeholders; capture them from a desktop session and link them in the README.
 - The release workflow cannot be exercised without a tag and repository secrets (no publish without approval).
 
+## Phase 10 — Auto open on startup
+
+### Changed
+
+- No code changes were needed: Phase 1 already wired `tauri-plugin-autostart` in both places. The Settings checkbox (`startup_get`/`startup_set`) and the tray "Launch at startup" check item both read and write through `ManagerExt::autolaunch()`, and changing either rebuilds the tray menu so the two stay in sync. This phase documents that the plugin work covers both Phase 1 and Phase 10.
+
+### Verification
+
+- Source check: only `app.autolaunch()` is used for startup state (no registry or startup-folder code of our own); `startup_get`, `startup_set`, and the tray handler all use it.
+- `cargo test --lib` and `cargo build` continue to pass with the plugin registered.
+- A manual toggle-and-restart check is still required on a desktop session (the OS-level entry is managed by the plugin).
+
+### Manual test steps
+
+1. Settings → toggle "Launch at startup", quit, reopen: the checkbox and the tray check item both stay on.
+2. Toggle it from the tray menu and confirm the Settings checkbox follows.
+3. Sign out/in (or reboot) and confirm Snotch starts automatically; toggle it off and confirm it no longer does.
+
+### Open items
+
+- Manual persistence verification (item 2 of the checklist) is pending; the wiring is source-verified.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
