@@ -306,6 +306,24 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 - Manual persistence verification (item 2 of the checklist) is pending; the wiring is source-verified.
 
+## Phase 11 — Update on GitHub
+
+### Changed
+
+- **Release workflow:** `latest.json` generation now accepts either updater artifact form (`.exe.sig` or `.nsis.zip.sig`, which differ between Tauri versions), publishes `latest.json` next to the installer and signature, and uses nullglob-safe file lists so a missing optional file cannot publish a literal glob.
+- **Documentation:** the required secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, optional Authenticode/SignPath secrets) and the release procedure are recorded in `docs/RELEASE_CHECKLIST.md` and `docs/CODE_SIGNING.md`.
+
+### Verification
+
+- Local signed dry run (no publish): `TAURI_SIGNING_PRIVATE_KEY` read from `%USERPROFILE%\.tauri\snotch.key` with an empty password, then `npm run tauri:build` → `Snotch_2.0.0_x64-setup.exe` (4.25 MiB) plus `Snotch_2.0.0_x64-setup.exe.sig` (436 bytes).
+- The committed public key matches that keypair (checked in Phase 5), and the configured endpoint is `https://github.com/SaifElkady/Snotch/releases/latest/download/latest.json`.
+- The generated `latest.json` shape matches the updater schema (`version`, `notes`, `pub_date`, `platforms.windows-x86_64.signature`, `.url`).
+
+### Open items
+
+- The end-to-end update (an installed older build checking, downloading, and installing from a published release) needs a published release and cannot be done without the maintainer's approval.
+- Authenticode signing remains optional and needs a certificate (Phase 8).
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
