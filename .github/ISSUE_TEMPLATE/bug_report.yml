@@ -1,0 +1,69 @@
+name: Bug report
+description: Report a problem with Snotch on Windows.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Snotch. Please do not include real clipboard contents, personal paths, or other sensitive data in screenshots or logs.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that trigger the problem, if you can reproduce it.
+      placeholder: |
+        1. Open Snotch
+        2. Hover the notch
+        3. Click ...
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Include the Windows edition, version, and build number if possible.
+      placeholder: Windows 11 23H2 (build 22631)
+    validations:
+      required: true
+  - type: input
+    id: snotch-version
+    attributes:
+      label: Snotch version
+      description: The version shown in the installer, release, or package.json.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: media-app
+    attributes:
+      label: Media app used
+      description: If the problem involves media controls or artwork, name the app (for example Spotify, YouTube Music, Edge, or VLC).
+      placeholder: Spotify
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or console output
+      description: Paste any terminal output from `npm start`, PowerShell errors, or release logs. Remove sensitive data first.
+      render: shell
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recordings
+      description: Attach images or a short clip if the issue is visual. Redact clipboard contents and personal information.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This is not a security vulnerability (I will report those through SECURITY.md).
+          required: true
