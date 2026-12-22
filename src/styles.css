@@ -2030,6 +2030,24 @@ li:focus-within .acts button {
   white-space: normal;
   line-height: 1.5;
 }
+.radiorow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.radiorow .radio-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+.radiorow .sub {
+  min-width: 64px;
+  text-align: start;
+}
+.radiorow button {
+  padding: 4px 8px;
+}
 @media (max-width: 620px) {
   .mongrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

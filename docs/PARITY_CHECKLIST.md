@@ -62,13 +62,13 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 6 — Quran radio
 
-- [ ] Stream source verified (official/licensed) and configured in one place.
-- [ ] CSP `media-src` limited to verified stream origin(s); no blanket `https:`.
-- [ ] Pray tab has `<audio preload="none">`; audio only, independent from external media `M`.
-- [ ] Buffering / Playing / Error states + top-bar icon while playing.
-- [ ] 2–3 auto-reconnect attempts, then manual Retry.
-- [ ] Radio stops on window close/quit.
-- [ ] Reconnect state machine tests pass; manual playback check done.
+- [x] Stream source verified (official/licensed) and configured in one place. _(Official mp3quran.net radio API; one station constant `RADIO_STATIONS` in `core.js`; `https://backup.qurango.net/radio/mix` answered HTTP 200 `audio/mpeg`.)_
+- [x] CSP `media-src` limited to verified stream origin(s); no blanket `https:`. _(Both the HTML meta CSP and `tauri.conf.json` allow only `https://backup.qurango.net`.)_
+- [x] Pray tab has `<audio preload="none">`; audio only, independent from external media `M`. _(Element lives in `index.html`; its own playback state.)_
+- [x] Buffering / Playing / Error states + top-bar icon while playing. _(Status line, play/pause/retry controls, and a `fa-tower-broadcast` bar entry.)_
+- [x] 2–3 auto-reconnect attempts, then manual Retry. _(Three retries at 1.5 s / 3 s / 4.5 s, then the Retry button.)_
+- [x] Radio stops on window close/quit. _(`pagehide` handler tears the stream down.)_
+- [ ] Reconnect state machine tests pass; manual playback check done. _(`radioRetryDelay` unit-tested; in-app playback still needs a manual click-through.)_
 
 ## Phase 7 — OLED pixel shift and idle shrink
 

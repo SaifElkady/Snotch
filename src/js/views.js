@@ -83,7 +83,8 @@ const V = {
           `<li class="fx ${prayDone.ids.includes(x.id) ? "done" : ""}" data-p="${x.id}"><button class="ck" aria-label="${t("doneAria")}"><i class="fa-solid fa-check"></i></button><span class="tt"><b>${lang === "ar" ? x.ar : x.n}</b><em lang="${lang === "ar" ? "en" : "ar"}" dir="${lang === "ar" ? "ltr" : "rtl"}">${lang === "ar" ? x.n : x.ar}</em></span><small dir="ltr">${mm(x.m)}</small></li>`,
       )
       .join("")}</ul>
-    <div class="sub pray-foot">${sr ? `${t("sunrise")} ${mm(sr.m)} · ` : ""}${esc(hijri())} · <span lang="${isArabic(placeName()) ? "ar" : "en"}" dir="auto">${esc(placeName())}</span></div>`;
+    <div class="sub pray-foot">${sr ? `${t("sunrise")} ${mm(sr.m)} · ` : ""}${esc(hijri())} · <span lang="${isArabic(placeName()) ? "ar" : "en"}" dir="auto">${esc(placeName())}</span></div>
+    <div class="radiorow"><button class="btn fx" id="rdb" aria-label="${t("quranRadio")}"><i class="fa-solid fa-play"></i></button><span class="radio-name">${t("quranRadio")}</span><span class="sub" id="rdstatus"></span><button class="btn fx" id="rdr" hidden><i class="fa-solid fa-rotate-right"></i> ${t("retry")}</button></div>`;
   },
   clip: () =>
     `<div class="cliphead"><div class="clipsearch"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="cq" placeholder="${t("clipSearch")}" value="${esc(clipQuery)}" autocomplete="off" spellcheck="false"></div><button class="btn fx ${clipPaused ? "on" : ""}" id="cpz" title="${clipPaused ? t("clipResumeBtn") : t("clipPauseBtn")}"><i class="fa-solid ${clipPaused ? "fa-play" : "fa-pause"}"></i> ${clipPaused ? t("clipResumeBtn") : t("clipPauseBtn")}</button><button class="btn fx" id="cclr"><i class="fa-solid fa-trash-can"></i> ${t("clearAll")}</button></div><div id="cliplist"></div>`,
@@ -390,6 +391,17 @@ const B = {
     };
   },
   pray() {
+    const btn = $("#rdb"),
+      retry = $("#rdr");
+    if (btn)
+      btn.onclick = () =>
+        radioPhase === "playing" || radioPhase === "buffering" ? radioStop() : radioStart();
+    if (retry)
+      retry.onclick = () => {
+        radioTries = 0;
+        radioStart();
+      };
+    radioStatus();
     view.onclick = (e) => {
       const li = e.target.closest("li[data-p]");
       if (!li) return;

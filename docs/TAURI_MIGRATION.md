@@ -193,6 +193,33 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - End-to-end check/download/install could not be exercised: it needs a published GitHub release with `latest.json` and a signed artifact (no publish without approval).
 - GitHub Actions secrets for signing are covered in Phase 11.
 
+## Phase 6 — Quran radio
+
+### Changed
+
+- **Stream source:** the official mp3quran.net radio API is the source; one verified station (`mix`, `https://backup.qurango.net/radio/mix`, HTTP 200 `audio/mpeg`) is configured in `RADIO_STATIONS` in `core.js`. The selected station id persists in the additive `radioStation` localStorage key.
+- **CSP:** `media-src https://backup.qurango.net` added to both the `index.html` meta CSP and `tauri.conf.json`; no blanket `https:` is allowed.
+- **Player:** a single `<audio id="radio" preload="none">` lives in `index.html` so playback survives tab switches; the Pray tab has play/pause, status text, and a Retry button. Playback is independent from the external media session `M`.
+- **States and reconnect:** buffering / playing / error states, a top-bar `fa-tower-broadcast` indicator while active, three automatic reconnect attempts (1.5 s / 3 s / 4.5 s) and then a manual Retry. `radioRetryDelay` is a pure, unit-tested helper.
+- **Shutdown:** the `pagehide` handler pauses playback and releases the stream.
+
+### Verification
+
+- `npm run test:renderer` → 11 passed, including reconnect-delay bounds, CSP pinning, `preload="none"`, and pagehide teardown checks.
+- Stream check: `curl -I https://backup.qurango.net/radio/mix` → `200 OK`, `Content-Type: audio/mpeg`, 128 kbps.
+- `npm run lint` and `npm run format:check` clean; Font Awesome subset regenerated for the new icons.
+
+### Manual test steps
+
+1. Open the Pray tab and press play: the status moves from Buffering to Playing and the top bar shows the radio icon.
+2. Switch tabs and back: playback continues.
+3. Block the network or the stream host: three retries occur, then the Error state with a Retry button.
+4. Quit the app while playing: audio stops.
+
+### Open items
+
+- In-app playback was not manually clicked through in this session (stream reachability and wiring are verified); do the four steps above on a desktop session.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

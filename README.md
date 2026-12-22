@@ -11,6 +11,7 @@ A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times,
 - **Notes** - a small notes card beside the task list.
 - **Timer** - Pomodoro phases (focus, short break, long break) plus a stopwatch.
 - **Prayer times** - offline calculation with selectable city and calculation method, optional 10-minute reminders, and a chime option. Prayer names are shown in both English and Arabic.
+- **Quran radio** - a live Quran recitation stream in the Pray tab with play/pause, buffering/error states, automatic reconnect, and a top-bar indicator.
 - **Clipboard history** - local clipboard list with search, pin, pause, clear, and automatic skipping of sensitive-looking content.
 - **Shortcuts** - screenshot, screen recording, keep awake, lock PC, calculator, and Task Manager.
 - **System** - CPU and memory sparklines, network throughput, storage, battery, and top processes.
@@ -120,7 +121,7 @@ The prayer-time calculation runs entirely offline once a city or coordinates are
 Snotch is local-first.
 
 - Everything runs on your device. Media metadata comes from Windows System Media Transport Controls, system stats are read locally by the Rust backend, and tasks, notes, timers, and settings are stored on your computer only.
-- Network calls happen only when you trigger them: the optional **Use my location** lookup in Settings (approximate coordinates from `ipwho.is`, falling back to `ipapi.co`) and the manual **Check for updates** flow, which contacts GitHub Releases and downloads an update only after you confirm. Nothing is sent to any server of mine or the author's.
+- Network calls happen only when you trigger them: the optional **Use my location** lookup in Settings (approximate coordinates from `ipwho.is`, falling back to `ipapi.co`), the manual **Check for updates** flow (GitHub Releases, downloading only after you confirm), and the **Quran radio** stream (mp3quran.net) while you are playing it. Nothing is sent to any server of mine or the author's.
 - **Clipboard history is local and sensitive.** Clipboard text is read locally and kept in local storage in the app's user data folder. Contents that look sensitive are skipped automatically, including clipboard entries marked excluded by password managers or the OS, entries copied from known password managers, private key blocks, Luhn-valid card numbers, and high-entropy secret-like strings. You can pause monitoring or clear history at any time from the Clipboard tab. Clipboard history is not uploaded anywhere.
 - There is no telemetry, analytics, crash reporting, advertising, or account system. Updates are manual: the app contacts GitHub only when you press **Check for updates** in Settings (and downloads only if you confirm).
 - The renderer is sandboxed by a strict Content Security Policy and only loads local files, local fonts, and local Font Awesome assets.
@@ -130,7 +131,7 @@ Because clipboard history can contain personal text, treat `%APPDATA%\com.saif.s
 ## FAQ
 
 **Does Snotch work without an internet connection?**
-Yes. Media controls, tasks, timers, prayer calculation with a saved city, clipboard history, shortcuts, and system stats are offline. Only "Use my location" needs the network.
+Yes. Media controls, tasks, timers, prayer calculation with a saved city, clipboard history, shortcuts, and system stats are offline. Only "Use my location", update checks, and the Quran radio stream need the network, and each runs only when you ask for it.
 
 **Why is Snotch hidden when I open a full-screen app or game?**
 The island hides itself while a full-screen app is active so it does not cover games, videos, or presentations. It returns when you leave full-screen.
