@@ -99,6 +99,18 @@ const bridge = (() => {
       return Promise.resolve(electron ? electron.tool(name) : false);
     },
 
+    /** @returns {Promise<boolean>} */
+    recStart() {
+      if (isTauri) return invoke("rec_start");
+      return Promise.resolve(false);
+    },
+
+    /** @returns {Promise<boolean>} */
+    recStop() {
+      if (isTauri) return invoke("rec_stop");
+      return Promise.resolve(false);
+    },
+
     /** @param {boolean} subscribed */
     statsSub(subscribed) {
       if (isTauri) fire("stats_sub", { on: !!subscribed });
@@ -182,6 +194,11 @@ const bridge = (() => {
       return Promise.resolve(
         electron ? electron.detectLocation() : { ok: false, error: "unsupported" },
       );
+    },
+
+    /** @param {string} name */
+    onEvent(name, cb) {
+      if (isTauri) on(name, cb);
     },
 
     /** @param {(s: StatsPayload) => void} cb */
