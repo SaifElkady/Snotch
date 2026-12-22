@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint and build smoke test
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build smoke test
+        run: npm run build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Verify build artifacts
+        shell: pwsh
+        run: |
+          $exes = Get-ChildItem dist -Filter *.exe
+          $exes | Select-Object Name, Length
+          if (-not ($exes | Where-Object { $_.Name -match 'portable' })) { throw "Portable executable was not produced" }
+          if (-not ($exes | Where-Object { $_.Name -match 'setup' })) { throw "NSIS installer was not produced" }
