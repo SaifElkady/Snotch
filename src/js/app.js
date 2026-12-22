@@ -228,6 +228,76 @@ function preOpenEnvelope() {
   }
 }
 
+/* Quran radio playback (independent of the external media session M) */
+function radioEl() {
+  return $("#radio");
+}
+function radioStatus() {
+  const st = $("#rdstatus"),
+    btn = $("#rdb"),
+    retry = $("#rdr");
+  if (st)
+    st.textContent =
+      radioPhase === "buffering"
+        ? t("radioBuffering")
+        : radioPhase === "playing"
+          ? t("radioPlaying")
+          : radioPhase === "error"
+            ? t("radioError")
+            : "";
+  if (btn) {
+    const i = btn.querySelector("i");
+    if (i)
+      i.className =
+        "fa-solid " +
+        (radioPhase === "playing" || radioPhase === "buffering" ? "fa-pause" : "fa-play");
+  }
+  if (retry) retry.hidden = radioPhase !== "error";
+  bar();
+}
+function radioStart() {
+  const a = radioEl();
+  if (!a) return;
+  clearTimeout(radioT);
+  radioPhase = "buffering";
+  radioStatus();
+  const station = RADIO_STATIONS.find((s) => s.id === radioStation) || RADIO_STATIONS[0];
+  S("radioStation", station.id);
+  a.src = station.url;
+  a.load();
+  a.play().catch(() => radioFail());
+}
+function radioFail() {
+  const a = radioEl();
+  if (a) a.pause();
+  const delay = radioRetryDelay(radioTries);
+  radioTries++;
+  if (!delay) {
+    radioPhase = "error";
+    radioStatus();
+    return;
+  }
+  radioPhase = "buffering";
+  radioStatus();
+  radioT = setTimeout(() => {
+    if (!a) return;
+    a.load();
+    a.play().catch(() => radioFail());
+  }, delay);
+}
+function radioStop() {
+  clearTimeout(radioT);
+  const a = radioEl();
+  if (a) {
+    a.pause();
+    a.removeAttribute("src");
+    a.load();
+  }
+  radioPhase = "stopped";
+  radioTries = 0;
+  radioStatus();
+}
+
 function bar() {
   let ic = "",
     tx = clock(),
@@ -245,6 +315,11 @@ function bar() {
     ic = M.art ? `<img src="${M.art}">` : '<i class="fa-solid fa-music"></i>';
     tx = M.title;
     eq = true;
+    content = true;
+  } else if (radioPhase === "playing" || radioPhase === "buffering") {
+    ic = '<i class="fa-solid fa-tower-broadcast"></i>';
+    tx = t("quranRadio");
+    eq = radioPhase === "playing";
     content = true;
   } else if (np.left <= 15) {
     ic = '<i class="fa-solid fa-mosque"></i>';
@@ -926,6 +1001,27 @@ bridge.onUpdateReady(() => {
   updPhase = "ready";
   drawUpdate();
 });
+/* Quran radio: the <audio> element lives in index.html so it survives tab switches */
+{
+  const a = $("#radio");
+  if (a) {
+    a.addEventListener("playing", () => {
+      radioPhase = "playing";
+      radioTries = 0;
+      radioStatus();
+    });
+    a.addEventListener("waiting", () => {
+      if (radioPhase !== "stopped") {
+        radioPhase = "buffering";
+        radioStatus();
+      }
+    });
+    a.addEventListener("error", () => {
+      if (radioPhase !== "stopped") radioFail();
+    });
+  }
+  window.addEventListener("pagehide", radioStop);
+}
 navigator.getBattery?.().then((b) => {
   bat = b;
 });

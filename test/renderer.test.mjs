@@ -297,6 +297,16 @@ test("updater wiring: bridge commands, settings controls, and progress events", 
   assert.match(appSource, /bridge\.onUpdateReady/);
 });
 
+test("radio reconnect gives up after three attempts and stops cleanly", () => {
+  const { ctx } = loadCore();
+  const delays = evalJson(ctx, `return [0, 1, 2, 3, 4].map(radioRetryDelay);`);
+  assert.deepEqual(delays, [1500, 3000, 4500, 0, 0]);
+  assert.match(read("src/index.html"), /<audio id="radio" preload="none">/);
+  assert.match(read("src-tauri/tauri.conf.json"), /media-src https:\/\/backup\.qurango\.net/);
+  assert.match(appSource, /window\.addEventListener\("pagehide", radioStop\)/);
+  assert.match(appSource, /radioPhase === "playing" \|\| radioPhase === "buffering"/);
+});
+
 test("Font Awesome subset covers every icon class referenced by the app", () => {
   const subset = read("src/vendor/fontawesome/css/subset.min.css");
   const sources = [read("src/index.html"), coreSource, viewsSource, appSource, stylesSource];

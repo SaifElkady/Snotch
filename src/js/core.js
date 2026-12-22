@@ -72,6 +72,11 @@ const I18N = {
     updDownloading: "Downloading… {p}%",
     updReady: "Update ready. Restarting…",
     updError: "Update failed",
+    quranRadio: "Quran Radio",
+    radioBuffering: "Buffering…",
+    radioPlaying: "Playing",
+    radioError: "Radio error",
+    retry: "Retry",
     keepAwake: "Keep awake",
     lockPc: "Lock PC",
     calculator: "Calculator",
@@ -162,6 +167,11 @@ const I18N = {
     updDownloading: "جارٍ التنزيل… {p}%",
     updReady: "التحديث جاهز. جارٍ إعادة التشغيل…",
     updError: "فشل التحديث",
+    quranRadio: "إذاعة القرآن",
+    radioBuffering: "جارٍ التحميل…",
+    radioPlaying: "قيد التشغيل",
+    radioError: "خطأ في الإذاعة",
+    retry: "إعادة المحاولة",
     keepAwake: "إبقاء الجهاز مستيقظًا",
     lockPc: "قفل الجهاز",
     calculator: "الآلة الحاسبة",
@@ -530,6 +540,21 @@ let M = {
   art: null,
   amb: null,
 };
+/* Quran radio: verified station list from the official mp3quran.net radio API.
+   The stream origin is the only host allowed in the CSP media-src. */
+const RADIO_STATIONS = [
+  { id: "mix", name: "Main Quran Radio", url: "https://backup.qurango.net/radio/mix" },
+];
+const RADIO_MAX_RETRIES = 3;
+let radioStation = L("radioStation", RADIO_STATIONS[0].id);
+if (!RADIO_STATIONS.some((s) => s.id === radioStation)) radioStation = RADIO_STATIONS[0].id;
+let radioPhase = "stopped",
+  radioTries = 0,
+  radioT = null;
+/* Delay before the next automatic reconnect attempt; 0 = give up and show Retry. */
+function radioRetryDelay(tries) {
+  return tries < RADIO_MAX_RETRIES ? 1500 * (tries + 1) : 0;
+}
 let hover = false,
   held = false,
   inside = false,
