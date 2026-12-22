@@ -77,6 +77,10 @@ const I18N = {
     radioPlaying: "Playing",
     radioError: "Radio error",
     retry: "Retry",
+    pixelShift: "Pixel shift (OLED protection)",
+    idleHide: "Hide when idle",
+    idleAfter: "Idle after",
+    minutesN: "{n} min",
     keepAwake: "Keep awake",
     lockPc: "Lock PC",
     calculator: "Calculator",
@@ -172,6 +176,10 @@ const I18N = {
     radioPlaying: "قيد التشغيل",
     radioError: "خطأ في الإذاعة",
     retry: "إعادة المحاولة",
+    pixelShift: "إزاحة البكسل (حماية OLED)",
+    idleHide: "الإخفاء عند الخمول",
+    idleAfter: "الخمول بعد",
+    minutesN: "{n} د",
     keepAwake: "إبقاء الجهاز مستيقظًا",
     lockPc: "قفل الجهاز",
     calculator: "الآلة الحاسبة",
@@ -554,6 +562,37 @@ let radioPhase = "stopped",
 /* Delay before the next automatic reconnect attempt; 0 = give up and show Retry. */
 function radioRetryDelay(tries) {
   return tries < RADIO_MAX_RETRIES ? 1500 * (tries + 1) : 0;
+}
+
+/* OLED pixel shift + idle hiding (additive settings keys). */
+const PIXEL_SHIFT_LIMIT = 3,
+  IDLE_STEPS = [1, 2, 5, 10];
+let pixelShift = L("pixelShift", false),
+  shiftX = 0,
+  shiftY = 0,
+  shiftDX = 1,
+  shiftDY = 1,
+  shiftT = null;
+let idleHide = L("idleHide", false),
+  idleAfter = L("idleAfter", 2),
+  idleT = null,
+  idleHidden = false;
+if (!IDLE_STEPS.includes(idleAfter)) idleAfter = 2;
+/* Next bounded pixel-shift offset; bounces off the ±limit box. */
+function nextShift(x, y, dx, dy, limit) {
+  let nx = x + dx,
+    ny = y + dy,
+    ndx = dx,
+    ndy = dy;
+  if (nx > limit || nx < -limit) {
+    ndx = -dx;
+    nx = x + ndx;
+  }
+  if (ny > limit || ny < -limit) {
+    ndy = -dy;
+    ny = y + ndy;
+  }
+  return { x: nx, y: ny, dx: ndx, dy: ndy };
 }
 let hover = false,
   held = false,

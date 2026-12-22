@@ -17,6 +17,7 @@ A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times,
 - **System** - CPU and memory sparklines, network throughput, storage, battery, and top processes.
 - **Themes** - Black, White, Glass, Auto, and Glass Auto. Auto themes use a color-extracted song gradient; static themes stay solid.
 - **Idle modes** - Auto (thin line while an app is focused, notch on the desktop), Notch, and Line.
+- **OLED care** - optional pixel shift and idle hiding, both configurable in Settings.
 - **Expanded notch** - smoothly expands on hover and collapses on pointer leave; the notch stays centered and click-through outside its hit area.
 - **Water reminder** - optional recurring reminder with selectable intervals.
 - **Languages** - English and Arabic with right-to-left layout support.

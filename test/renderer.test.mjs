@@ -307,6 +307,37 @@ test("radio reconnect gives up after three attempts and stops cleanly", () => {
   assert.match(appSource, /radioPhase === "playing" \|\| radioPhase === "buffering"/);
 });
 
+test("pixel shift stays within bounds and idle steps are additive", () => {
+  const { ctx } = loadCore();
+  const out = evalJson(
+    ctx,
+    `
+    let s = { x: 0, y: 0, dx: 2, dy: 3 };
+    const xs = [], ys = [];
+    for (let i = 0; i < 12; i++) {
+      s = nextShift(s.x, s.y, s.dx, s.dy, 3);
+      xs.push(s.x); ys.push(s.y);
+    }
+    return { xs, ys, steps: IDLE_STEPS, after: L("idleAfter", 2) };
+    `,
+  );
+  assert.ok(
+    out.xs.every((v) => Math.abs(v) <= 3),
+    "x stays within ±3 px",
+  );
+  assert.ok(
+    out.ys.every((v) => Math.abs(v) <= 3),
+    "y stays within ±3 px",
+  );
+  assert.deepEqual(out.steps, [1, 2, 5, 10]);
+  assert.equal(out.after, 2);
+  assert.match(stylesSource, /translate3d\(var\(--psx, 0px\), var\(--psy, 0px\), 0\)/);
+  assert.match(appSource, /30000 \+ Math\.random\(\) \* 30000/);
+  assert.match(appSource, /idleAfter \* 60000/);
+  assert.match(viewsSource, /id="pshift"/);
+  assert.match(viewsSource, /id="pidle"/);
+});
+
 test("Font Awesome subset covers every icon class referenced by the app", () => {
   const subset = read("src/vendor/fontawesome/css/subset.min.css");
   const sources = [read("src/index.html"), coreSource, viewsSource, appSource, stylesSource];

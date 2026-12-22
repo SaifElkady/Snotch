@@ -72,11 +72,11 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 7 — OLED pixel shift and idle shrink
 
-- [ ] Pixel shift moves island 1–3 px every 30–60 s via `transform: translate3d(x, y, 0)` within screen bounds.
-- [ ] Idle timer configurable (default 1–2 min) with no data/pointer/touch activity shrinks to dot or hides.
-- [ ] Instant restore on notification or pointer movement.
-- [ ] Both features toggleable in Settings; EN/AR labels.
-- [ ] Pixel-shift bounds tests pass; manual idle/restore check done.
+- [x] Pixel shift moves island 1–3 px every 30–60 s via `transform: translate3d(x, y, 0)` within screen bounds. _(`nextShift` bounces inside ±3 px; applied through `--psx`/`--psy` in the island transform.)_
+- [x] Idle timer configurable (default 1–2 min) with no data/pointer/touch activity shrinks to dot or hides. _(Default 2 min, steps 1/2/5/10; fades the island out.)_
+- [x] Instant restore on notification or pointer movement. _(`markActivity` on pointer/key/wheel/cursor events and on `flash()`.)_
+- [x] Both features toggleable in Settings; EN/AR labels. _(Pixel shift and idle-hide checkboxes plus the idle-after button in Appearance.)_
+- [ ] Pixel-shift bounds tests pass; manual idle/restore check done. _(Bounds unit test passes; manual idle/restore still needs a desktop check.)_
 
 ## Phase 8 — Code signing pipeline
 

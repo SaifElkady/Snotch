@@ -110,6 +110,9 @@ const V = {
       <div class="setfield"><span>${t("theme")}</span><div class="themestack"><div class="seg"><button class="btn fx" data-look="black"><i class="fa-solid fa-moon"></i> ${t("black")}</button><button class="btn fx" data-look="white"><i class="fa-solid fa-sun"></i> ${t("white")}</button><button class="btn fx" data-look="glass"><i class="fa-solid fa-droplet"></i> ${t("glass")}</button></div><div class="seg"><button class="btn fx" data-look="auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${t("themeAuto")}</button><button class="btn fx" data-look="glass-auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${t("themeGlassAuto")}</button></div></div></div>
       <div class="setfield"><span>${t("idle")}</span><div class="seg"><button class="btn fx" data-idle="auto">${t("auto")}</button><button class="btn fx" data-idle="notch">${t("notch")}</button><button class="btn fx" data-idle="line">${t("line")}</button></div></div>
       <div class="setfield"><span>${t("display")}</span><button type="button" class="setting-picker" data-picker="display" aria-label="${esc(t("displayLabel", { name: displayLabelText() }))}" aria-haspopup="listbox" aria-expanded="false"><span class="setting-value">${esc(displayLabelText())}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button></div>
+      <label class="swrow"><input type="checkbox" id="pshift" ${pixelShift ? "checked" : ""}><span>${t("pixelShift")}</span></label>
+      <label class="swrow"><input type="checkbox" id="pidle" ${idleHide ? "checked" : ""}><span>${t("idleHide")}</span></label>
+      <div class="setfield"><span>${t("idleAfter")}</span><button class="btn fx" data-idle-after>${t("minutesN", { n: idleAfter })}</button></div>
     </section>
     <section class="scard">
       <div class="shead"><i class="fa-solid fa-mosque"></i> ${t("tabPrayer")}</div>
@@ -591,6 +594,12 @@ const B = {
         locateUser(true);
         return;
       }
+      if (b.hasAttribute("data-idle-after")) {
+        idleAfter = IDLE_STEPS[(IDLE_STEPS.indexOf(idleAfter) + 1) % IDLE_STEPS.length];
+        S("idleAfter", idleAfter);
+        b.textContent = t("minutesN", { n: idleAfter });
+        markActivity();
+      }
       if (b.id === "q") {
         bridge.quit();
         return;
@@ -608,6 +617,16 @@ const B = {
     view.onchange = (e) => {
       const el = e.target;
       if (el.id === "su") bridge.setStartup(el.checked);
+      if (el.id === "pshift") {
+        pixelShift = el.checked;
+        S("pixelShift", pixelShift);
+        scheduleShift();
+      }
+      if (el.id === "pidle") {
+        idleHide = el.checked;
+        S("idleHide", idleHide);
+        markActivity();
+      }
       if (el.id === "pp") PR.pre = el.checked;
       if (el.id === "ps") PR.sound = el.checked;
       if (el.id === "wchk") {
