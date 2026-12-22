@@ -1,0 +1,260 @@
+use std::sync::atomic::Ordering;
+use std::thread;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
+    SW_SHOWNOACTIVATE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+};
+
+use crate::bounds::{self, DisplayInfo};
+use crate::state::AppState;
+
+struct MonSnap {
+    info: DisplayInfo,
+    phys_x: i32,
+    phys_y: i32,
+    phys_w: i32,
+    phys_h: i32,
+    scale: f64,
+}
+
+fn snapshot(win: &WebviewWindow) -> Vec<MonSnap> {
+    let monitors = match win.available_monitors() {
+        Ok(list) => list,
+        Err(_) => return Vec::new(),
+    };
+    let primary = win.primary_monitor().ok().flatten();
+    let mut out = Vec::with_capacity(monitors.len());
+    for (index, m) in monitors.iter().enumerate() {
+        let pos = m.position();
+        let size = m.size();
+        let scale = {
+            let s = m.scale_factor();
+            if s.is_finite() && s > 0.0 {
+                s
+            } else {
+                1.0
+            }
+        };
+        let raw_name = m.name().cloned().unwrap_or_default();
+        let clean = raw_name.trim_start_matches("\\\\.\\").to_string();
+        let label = if clean.is_empty() {
+            format!("Display {}", index + 1)
+        } else {
+            clean.clone()
+        };
+        let is_primary = match primary.as_ref() {
+            Some(p) => p.position() == pos && p.size() == size,
+            None => index == 0,
+        };
+        let id = format!(
+            "{}:{}:{}:{}x{}",
+            raw_name, pos.x, pos.y, size.width, size.height
+        );
+        let logical_w = (size.width as f64 / scale).round().max(1.0) as i32;
+        let logical_h = (size.height as f64 / scale).round().max(1.0) as i32;
+        out.push(MonSnap {
+            info: DisplayInfo {
+                id,
+                name: clean,
+                index,
+                width: logical_w,
+                height: logical_h,
+                scale_factor: scale,
+                primary: is_primary,
+                label,
+            },
+            phys_x: pos.x,
+            phys_y: pos.y,
+            phys_w: size.width as i32,
+            phys_h: size.height as i32,
+            scale,
+        });
+    }
+    out
+}
+
+pub fn list_displays(win: &WebviewWindow) -> Vec<DisplayInfo> {
+    snapshot(win).into_iter().map(|m| m.info).collect()
+}
+
+/// Shows without activating, mirroring Electron's `showInactive()`.
+///
+/// We drive ShowWindow directly instead of Tauri's `show()` because tao's later
+/// ApplyDiff calls can re-hide a raw-shown window when its internal VISIBLE flag
+/// is unset. We also apply ignore-cursor state natively for the same reason.
+pub fn show_inactive(win: &WebviewWindow) {
+    if let Ok(hwnd) = win.hwnd() {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+    }
+}
+
+pub fn hide_window(win: &WebviewWindow) {
+    if let Ok(hwnd) = win.hwnd() {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+pub fn set_ignore_cursor(win: &WebviewWindow, ignore: bool) {
+    let Ok(hwnd) = win.hwnd() else {
+        return;
+    };
+    unsafe {
+        let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let layered = WS_EX_LAYERED.0 as isize;
+        let transparent = WS_EX_TRANSPARENT.0 as isize;
+        if ignore {
+            ex |= layered | transparent;
+        } else {
+            ex = (ex | layered) & !transparent;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
+    }
+}
+
+pub fn apply_bounds(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    let snaps = snapshot(&win);
+    if snaps.is_empty() {
+        return;
+    }
+    let infos: Vec<DisplayInfo> = snaps.iter().map(|s| s.info.clone()).collect();
+    let pref = state
+        .selected_display
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let chosen = bounds::select_display(&pref, &infos)
+        .map(|d| d.id.clone())
+        .unwrap_or_else(|| infos[0].id.clone());
+    let Some(mon) = snaps.iter().find(|s| s.info.id == chosen) else {
+        return;
+    };
+
+    let island_w = *state.island_w.lock().unwrap_or_else(|e| e.into_inner());
+    let island_h = *state.island_h.lock().unwrap_or_else(|e| e.into_inner());
+    let mon_logical_w = (mon.phys_w as f64 / mon.scale).round().max(1.0) as i32;
+    let mon_logical_h = (mon.phys_h as f64 / mon.scale).round().max(1.0) as i32;
+    let (win_logical_w, win_logical_h) =
+        bounds::window_size(island_w, island_h, mon_logical_w, mon_logical_h);
+    let phys_win_w = ((win_logical_w as f64) * mon.scale).round().max(1.0) as i32;
+    let phys_win_h = ((win_logical_h as f64) * mon.scale).round().max(1.0) as i32;
+    let (phys_x, phys_y) = bounds::window_position(mon.phys_x, mon.phys_y, mon.phys_w, phys_win_w);
+
+    let _ = win.set_size(PhysicalSize::new(phys_win_w as u32, phys_win_h as u32));
+    let _ = win.set_position(PhysicalPosition::new(phys_x, phys_y));
+    *state.cursor_rect.lock().unwrap_or_else(|e| e.into_inner()) = (phys_x, phys_y, mon.scale);
+}
+
+pub fn set_fullscreen_hidden(app: &AppHandle, on: bool) {
+    let state = app.state::<AppState>();
+    if state.fs_hidden.load(Ordering::SeqCst) == on {
+        return;
+    }
+    state.fs_hidden.store(on, Ordering::SeqCst);
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    if on {
+        hide_window(&win);
+    } else {
+        apply_bounds(app);
+        set_ignore_cursor(&win, true);
+        show_inactive(&win);
+        state.ignore.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Tauri's set_ignore_cursor_events(true) does not forward mouse moves like Electron's
+/// { forward: true }, so cursor polling is the hover transport whenever the window is shown.
+pub fn spawn_cursor_poll(app: AppHandle) {
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(50));
+        let state = app.state::<AppState>();
+        if state.is_quitting() {
+            break;
+        }
+        if state.fs_hidden.load(Ordering::SeqCst) {
+            continue;
+        }
+        let mut pt = POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_err() {
+            continue;
+        }
+        let (win_x, win_y, scale) = *state.cursor_rect.lock().unwrap_or_else(|e| e.into_inner());
+        let (x, y) = bounds::cursor_relative(pt.x, pt.y, win_x, win_y, scale);
+        let _ = app.emit("cursor-position", serde_json::json!({ "x": x, "y": y }));
+    });
+}
+
+pub fn spawn_monitor_watch(app: AppHandle) {
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(2000));
+        let state = app.state::<AppState>();
+        if state.is_quitting() {
+            break;
+        }
+        let Some(win) = app.get_webview_window("main") else {
+            continue;
+        };
+        let infos = list_displays(&win);
+        if infos.is_empty() {
+            continue;
+        }
+        let sig = infos
+            .iter()
+            .map(|d| {
+                format!(
+                    "{}:{}:{}x{}:{}:{}",
+                    d.id, d.index, d.width, d.height, d.primary, d.scale_factor
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("|");
+        let previous = {
+            let mut slot = state.displays_sig.lock().unwrap_or_else(|e| e.into_inner());
+            if *slot == sig {
+                continue;
+            }
+            let prev = slot.clone();
+            *slot = sig;
+            prev
+        };
+
+        // If the chosen display vanished, fall back to the primary like the renderer does.
+        {
+            let mut selected = state
+                .selected_display
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *selected != "primary" && !infos.iter().any(|d| d.id == *selected) {
+                *selected = "primary".to_string();
+            }
+        }
+
+        if !previous.is_empty() {
+            apply_bounds(&app);
+            let _ = app.emit("displays-changed", &infos);
+        }
+    });
+}
