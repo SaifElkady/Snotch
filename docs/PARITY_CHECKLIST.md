@@ -1,0 +1,122 @@
+# Tauri Migration Feature-Parity Checklist
+
+This checklist tracks the Electron → Tauri 2 migration. An item is ticked only after the behavior was built and verified in the phase report. Electron stays runnable until parity is complete and its removal is explicitly approved.
+
+## Phase 1 — Tauri foundation and native bridge
+
+- [x] Shared renderer moved to `src/` (`index.html`, `styles.css`, `js/`, `fonts/`, `assets/`) and Font Awesome vendored locally.
+- [x] Electron remains runnable from `src/` (`npm start` still loads the shared renderer).
+- [x] Tauri 2.x app uses vanilla HTML/JS (`src/index.html`) with `identifier: com.saif.snotch` and `productName: Snotch`.
+- [x] Frameless transparent always-on-top skip-taskbar non-resizable window, centered at the top of the selected display.
+- [x] Typed `invoke()` commands + events replace `window.api` for Tauri; Electron fallback stays isolated in `src/js/bridge.js`.
+- [x] Official plugins registered: `clipboard-manager`, `autostart`, `updater`, `notification` (+ `single-instance`).
+- [x] Capabilities are minimal (`core:default` only, main window only).
+- [x] No PowerShell, `Add-Type`, or `keybd_event` in Tauri code; all legacy PowerShell helpers replaced with native Rust/Win32/WinRT.
+- [x] GSMTC media state/controls, album art, playback progress, and foreground app/desktop/fullscreen detection match legacy JSON contract.
+- [x] `SendInput` media keys and queued volume keys + Core Audio master volume read work.
+- [x] System stats (CPU, RAM, disk, network, battery incl. explicit `null`, top processes) match legacy payload.
+- [x] Clipboard polling with sensitive-content filtering (privacy clipboard formats, password-manager foreground, private keys, Luhn cards, high-entropy heuristic, throttle).
+- [x] Tray menu (localized startup toggle + quit) and `state.json` language persistence.
+- [x] Location lookup is button-only; automatic IP lookups removed.
+- [x] Settings display picker (Primary default or specific display) works; multi-monitor, DPI scaling, and monitor-change repositioning work. _(Single-display runtime verified; multi-monitor/hot-plug manual hardware check listed in migration notes open items.)_
+- [x] Click-through outside the visible island/hover zone; cursor tracking restores hover state.
+- [x] Phase 1 verification passed (`cargo test`, `cargo check`, `npm run lint`, `npm run format:check`, app smoke test).
+
+## Phase 2 — Renderer defect fixes
+
+- [ ] `S()` wrapped in try/catch so storage failures never break rendering.
+- [ ] `ptoday()` falls back to `METHODS[PR.method] ?? METHODS.egypt`.
+- [ ] Stale `notified` keys for previous days pruned in `tick()`.
+- [ ] `bar()` cache key has no collisions (content-based, e.g. `JSON.stringify`).
+- [ ] Backend emits `battery: null` explicitly; UI handles `null` without wrong fallback.
+- [ ] `.auto` CSS collision (theme class vs `.frow .auto` control) fixed.
+- [ ] `@keyframes spin` verified/balanced.
+- [ ] Renderer fix tests pass.
+
+## Phase 3 — Native screen recorder
+
+- [ ] Recorder approach evaluated and documented before implementation (permissions, audio, container/format, failure modes).
+- [ ] Native Rust recording (Windows.Graphics.Capture + Media Foundation MP4) to `Videos\Snotch`.
+- [ ] Recording / Stopped / Error states + elapsed time in Tools UI.
+- [ ] Stop recording on window/notch close or app exit.
+- [ ] Island collapses/hides and waits for animation completion before recording starts.
+- [ ] Recorder tests and manual smoke recording verified.
+
+## Phase 4 — Performance and packaging
+
+- [ ] `sysinfo` process/network collection paused unless `mon` tab is open.
+- [ ] `mediaFrame()` only runs when home tab + Playing + notch open.
+- [ ] History buffers capped at 20–24 points.
+- [ ] `shrink()` outputs 96–112 px; `artGradient` outputs 16 px.
+- [ ] Font Awesome subset to used icons/fonts only; unused fonts/icons removed.
+- [ ] Single installer target (NSIS).
+- [ ] Before/after idle RAM, idle CPU, and installer size measured and reported.
+
+## Phase 5 — GitHub Releases updater
+
+- [ ] Updater keypair generated with `tauri signer generate`; private key stored only outside repo/GitHub Actions secrets.
+- [ ] Public key + `latest.json` endpoint configured (`https://github.com/SaifElkady/Snotch/releases/latest/download/latest.json`).
+- [ ] Settings "Check for updates" flow: Up to date / Available / Downloading (progress) / Ready to restart / Error.
+- [ ] Update installer/restart flow implemented and documented.
+- [ ] Updater tests pass.
+
+## Phase 6 — Quran radio
+
+- [ ] Stream source verified (official/licensed) and configured in one place.
+- [ ] CSP `media-src` limited to verified stream origin(s); no blanket `https:`.
+- [ ] Pray tab has `<audio preload="none">`; audio only, independent from external media `M`.
+- [ ] Buffering / Playing / Error states + top-bar icon while playing.
+- [ ] 2–3 auto-reconnect attempts, then manual Retry.
+- [ ] Radio stops on window close/quit.
+- [ ] Reconnect state machine tests pass; manual playback check done.
+
+## Phase 7 — OLED pixel shift and idle shrink
+
+- [ ] Pixel shift moves island 1–3 px every 30–60 s via `transform: translate3d(x, y, 0)` within screen bounds.
+- [ ] Idle timer configurable (default 1–2 min) with no data/pointer/touch activity shrinks to dot or hides.
+- [ ] Instant restore on notification or pointer movement.
+- [ ] Both features toggleable in Settings; EN/AR labels.
+- [ ] Pixel-shift bounds tests pass; manual idle/restore check done.
+
+## Phase 8 — Code signing pipeline
+
+- [ ] Signing approach documented (SignPath Foundation or trusted certificate) with exact application/workflow steps.
+- [ ] SmartScreen reputation limitation stated honestly in docs.
+- [ ] Release checklist covers VirusTotal scan and Microsoft false-positive report.
+- [ ] Source check script confirms no PowerShell/Add-Type/keybd_event in Tauri code.
+- [ ] Optional signing workflow gated on repository secrets; no secrets/keys committed.
+
+## Phase 9 — Portfolio-ready repository
+
+- [ ] README updated with Tauri stack, screenshots/GIFs, latest Release link, and About section.
+- [ ] About section names Saif Elkady and links `https://saifelkafy.pages.dev` in Settings and README.
+- [ ] `LICENSE` (MIT), `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING.md`, issue/PR templates, `THIRD_PARTY_NOTICES.md` up to date.
+- [ ] GitHub Actions CI builds Tauri on `windows-latest` with updater artifacts + `latest.json` and runs lint/format checks.
+- [ ] Release workflow publishes on tags `v*.*.*` (documented, not pushed without approval).
+- [ ] `.gitignore` excludes `node_modules/`, `target/`, `dist/`.
+- [ ] Version bumped consistently to 2.0.0.
+
+## Phase 10 — Auto open on startup
+
+- [ ] Settings toggle + tray menu use `tauri-plugin-autostart`.
+- [ ] Startup preference persists across restarts and is verified.
+- [ ] Documented as fulfilling both the Phase 1 autostart plugin and Phase 10.
+
+## Phase 11 — Update on GitHub
+
+- [ ] GitHub Releases `latest.json` updater end-to-end config matches release workflow for v2.0.0.
+- [ ] Required repository secrets and release procedure documented.
+- [ ] Updater artifacts/signature paths verified (local dry check; no publish without approval).
+
+## Cross-cutting constraints
+
+- [ ] No new runtime Electron npm dependencies.
+- [ ] Local fonts only; no external font/CDN requests.
+- [ ] CSP local-only plus explicitly approved media/network domains.
+- [ ] EN default + Arabic RTL-safe layouts; no scrolling.
+- [ ] In-island `flash(...)` used for user notices.
+- [ ] Existing 14 localStorage keys unchanged; new keys additive only (`display`, `pixelShift`, `idleHide`, `idleAfter`, `radioStation`).
+- [ ] Theme behavior preserved: black/white/glass static, auto/glass-auto gradient, default auto.
+- [ ] Electron `dist/` and old `.exe` not rebuilt unless explicitly requested.
+- [ ] No push/tag/publish without explicit approval.
+- [ ] Electron code remains until parity verified and removal approved.
