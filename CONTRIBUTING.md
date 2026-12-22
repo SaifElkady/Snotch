@@ -1,6 +1,6 @@
 # Contributing to Snotch
 
-Thanks for taking the time to improve Snotch. This project is a Windows Electron app with small PowerShell helpers, so most development and testing happens on Windows 10 or 11.
+Thanks for taking the time to improve Snotch. This project is a Windows desktop app built with Tauri 2 and Rust, so most development and testing happens on Windows 10 or 11.
 
 ## Before you start
 
@@ -14,26 +14,26 @@ Requirements:
 
 - Windows 10 or 11
 - Node.js 18.18 or newer and npm
-- Windows PowerShell 5.1
+- Rust toolchain (stable) with the MSVC target
+- WebView2 runtime (bundled with Windows 11, installable on Windows 10)
 
 ```powershell
 npm ci
-npm start
+npm run tauri:dev
 ```
 
-`npm start` launches Electron with the app in this repository. The app creates a tray icon; use the tray menu to quit it while testing.
+`npm run tauri:dev` builds the Rust backend and launches the app in a Tauri window. The app creates a tray icon; use the tray menu to quit it while testing.
 
 ## Project layout
 
-- `main.js` - Electron main process, tray, IPC, windows, PowerShell helpers, location lookup, clipboard filtering.
-- `preload.js` - narrow `window.api` bridge exposed to the renderer.
-- `index.html`, `styles.css` - renderer shell and styles.
-- `js/core.js`, `js/views.js`, `js/app.js` - renderer scripts loaded in that order: state and helpers, view templates/drawing, interactions and boot.
-- `media.ps1`, `stats.ps1`, `audio.ps1`, `keys.ps1` - local Windows helpers.
-- `fonts/`, `assets/` - bundled fonts and app icons; licenses are in `fonts/` and `THIRD_PARTY_NOTICES.md`.
-- `docs/` - screenshots and GIF placeholders for the README.
+- `src/index.html`, `src/styles.css` - renderer shell and styles.
+- `src/js/core.js`, `src/js/views.js`, `src/js/app.js` - renderer scripts loaded in that order: state and helpers, view templates/drawing, interactions and boot.
+- `src/js/bridge.js` - typed wrapper around Tauri `invoke()` and `listen()`.
+- `src-tauri/` - Rust backend: window/tray setup, native commands (media, stats, clipboard, prayer helper, recorder) and configuration.
+- `src/fonts/`, `src/assets/` - bundled fonts and app icons; licenses are in `src/fonts/` and `THIRD_PARTY_NOTICES.md`.
+- `docs/` - migration notes, parity checklist, and screenshots for the README.
 
-The renderer has no bundler: `index.html` loads `styles.css`, Font Awesome from `node_modules`, and the three JavaScript files directly. Keep it that way unless a change is discussed first.
+The renderer has no bundler: `src/index.html` loads `src/styles.css`, Font Awesome from `node_modules`, and the three JavaScript files directly. Keep it that way unless a change is discussed first.
 
 ## Making changes
 
@@ -44,13 +44,15 @@ The renderer has no bundler: `index.html` loads `styles.css`, Font Awesome from 
 
 ```powershell
 npm run lint
-npm run format
+npm run format:check
+npm run test:renderer
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 `npm run format` rewrites files with Prettier. Review the diff after running it.
 
-5. If your change affects packaging, run `npm run build` and check that both the portable executable and NSIS installer are produced in `dist/`.
-6. If your change affects the UI or Windows helpers, test the app manually: hover open and collapse, switch tabs, change theme and idle mode, switch English/Arabic, and quit from the tray.
+5. If your change affects packaging, run `npm run tauri:build` and check the installer produced under `src-tauri/target/release/bundle/`.
+6. If your change affects the UI or native commands, test the app manually: hover open and collapse, switch tabs, change theme and idle mode, switch English/Arabic, and quit from the tray.
 
 ## Commit messages
 
@@ -63,7 +65,7 @@ Use short, imperative messages with a conventional prefix where it fits:
 - `build: ...` for packaging and tooling
 - `ci: ...` for workflows
 
-Keep commits small and reviewable. Do not commit `node_modules/`, `dist/`, logs, `.env` files, local state dumps, or personal paths.
+Keep commits small and reviewable. Do not commit `node_modules/`, `target/`, logs, `.env` files, local state dumps, or personal paths.
 
 ## Pull requests
 

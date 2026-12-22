@@ -51,7 +51,7 @@ body:
     id: logs
     attributes:
       label: Logs or console output
-      description: Paste any terminal output from `npm start`, PowerShell errors, or release logs. Remove sensitive data first.
+      description: Paste any terminal output from `npm run tauri:dev`, Rust errors, or release logs. Remove sensitive data first.
       render: shell
   - type: textarea
     id: screenshots

@@ -24,13 +24,13 @@ You can expect an initial acknowledgement, an assessment of the report, and cred
 
 ## Scope
 
-Snotch runs as a Windows desktop app with a local Electron renderer and local PowerShell helpers. Areas of interest include:
+Snotch runs as a Windows desktop app built with Tauri 2, a Rust backend, and a local WebView2 renderer. Areas of interest include:
 
-- Renderer isolation: `preload.js` bridge and `index.html` Content Security Policy
-- Clipboard handling and sensitive-content filtering in `main.js`
-- PowerShell helpers (`media.ps1`, `stats.ps1`, `audio.ps1`, `keys.ps1`) and input passed to them
+- Renderer isolation: Tauri capabilities, the `invoke()` bridge in `src/js/bridge.js`, and the Content Security Policy
+- Clipboard handling and sensitive-content filtering in the Rust backend (`src-tauri/src/`)
+- Native Rust commands (media, stats, volume, power helpers) and the data passed to them
 - Local storage of tasks, notes, clipboard history, and settings
-- The optional IP-based location lookup (`ipwho.is`, `ipapi.co`) and redirect handling in `getJson`
+- The optional IP-based location lookup (`ipwho.is`, `ipapi.co`) and redirect handling
 - Packaging and release artifacts
 
 Out of scope: issues that require an attacker to already control the user's machine or modify local app files, and reports about third-party services' own infrastructure.

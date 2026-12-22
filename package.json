@@ -2,7 +2,6 @@
   "name": "snotch",
   "version": "1.0.0",
   "description": "A hover-to-open notch-style island for Windows 10/11 with media controls, tasks, timers, prayer times, clipboard history, and system stats.",
-  "main": "main.js",
   "author": "Saif Elkady",
   "license": "MIT",
   "repository": {
@@ -14,7 +13,6 @@
   },
   "homepage": "https://github.com/SaifElkady/Snotch#readme",
   "keywords": [
-    "electron",
     "tauri",
     "windows",
     "notch",
@@ -27,8 +25,6 @@
     "node": ">=18.18.0"
   },
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win --publish never",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -37,55 +33,9 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
-  "build": {
-    "appId": "com.saif.snotch",
-    "productName": "Snotch",
-    "files": [
-      "main.js",
-      "preload.js",
-      "src/**/*",
-      "media.ps1",
-      "stats.ps1",
-      "audio.ps1",
-      "keys.ps1"
-    ],
-    "asarUnpack": [
-      "src/assets/**"
-    ],
-    "win": {
-      "icon": "src/assets/icon.ico",
-      "target": [
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "portable": {
-      "artifactName": "Snotch-${version}-portable.${ext}"
-    },
-    "nsis": {
-      "artifactName": "Snotch-${version}-setup.${ext}",
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Snotch"
-    }
-  },
   "dependencies": {},
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.3",
     "@fortawesome/fontawesome-free": "^6.5.2",

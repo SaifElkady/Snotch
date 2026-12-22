@@ -30,4 +30,4 @@ Snotch is released under the MIT License (see `LICENSE`). It bundles or depends 
 
 ## Runtime and Development Dependencies
 
-Snotch is built with Electron and uses npm packages listed in `package.json` and `package-lock.json`. Each dependency remains under its own license; see the respective package for details.
+Snotch is built with Tauri 2 and the Rust crates listed in `src-tauri/Cargo.toml` / `Cargo.lock`, plus npm packages listed in `package.json` and `package-lock.json`. Each dependency remains under its own license; see the respective package for details.

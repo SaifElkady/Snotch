@@ -27,8 +27,9 @@ Screenshots and a short GIF are planned under [`docs/`](docs/README.md). Add cap
 ## Requirements
 
 - Windows 10 or Windows 11
-- Node.js 18.18 or newer and npm (for running from source and building)
-- Windows PowerShell 5.1 (included with Windows 10/11)
+- Node.js 18.18 or newer and npm (for running from source and building the frontend)
+- Rust toolchain (stable, MSVC target) and the Tauri 2 prerequisites
+- WebView2 runtime (bundled with Windows 11; installable on Windows 10)
 
 The app itself needs no Python, no database, and no cloud account.
 
@@ -61,7 +62,7 @@ You can find both files and future versions on the [Releases page](https://githu
 git clone https://github.com/SaifElkady/Snotch.git
 cd Snotch
 npm install
-npm start
+npm run tauri:dev
 ```
 
 For deterministic installs use `npm ci` when `package-lock.json` is present.
@@ -71,19 +72,17 @@ Snotch creates a tray icon and starts near the top center of the primary display
 ## Build
 
 ```powershell
-npm run build
+npm run tauri:build
 ```
 
-This produces two Windows artifacts in `dist/` using electron-builder:
-
-- `Snotch-1.0.0-portable.exe` - portable executable
-- `Snotch-1.0.0-setup.exe` - NSIS installer
+This compiles the Rust backend and produces Windows bundles under `src-tauri/target/release/bundle/` (NSIS installer and MSI by default).
 
 Other useful scripts:
 
 ```powershell
 npm run lint
-npm run format
+npm run test:renderer
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Builds are unsigned unless you configure a code-signing certificate. See Troubleshooting for SmartScreen behavior.
@@ -112,7 +111,7 @@ Everything is configured from the in-island **Settings** tab:
 - **Reminders & system** - water reminder on/off and interval, launch at startup, and quit.
 - Water intervals are 30, 45, 60, or 90 minutes; the Pomodoro focus, short-break, and long-break durations are adjustable from the Timer tab.
 
-Settings are stored locally in the Electron user data folder (`%APPDATA%\snotch`), with most interface state in localStorage and the language in `state.json`. There is no separate configuration file to edit.
+Settings are stored locally in the app data folder (`%APPDATA%\com.saif.snotch`), with most interface state in localStorage and the language in `state.json`. There is no separate configuration file to edit.
 
 The prayer-time calculation runs entirely offline once a city or coordinates are chosen. "Use my location" is optional and requests an approximate location from an IP lookup service; see Privacy.
 
@@ -120,13 +119,13 @@ The prayer-time calculation runs entirely offline once a city or coordinates are
 
 Snotch is local-first.
 
-- Everything runs on your device. Media metadata comes from Windows System Media Transport Controls, system stats come from PowerShell running locally, and tasks, notes, timers, and settings are stored on your computer only.
+- Everything runs on your device. Media metadata comes from Windows System Media Transport Controls, system stats are read locally by the Rust backend, and tasks, notes, timers, and settings are stored on your computer only.
 - The **only network call** the app can make is the optional **Use my location** lookup in Settings. It requests approximate coordinates from `ipwho.is` and falls back to `ipapi.co` if the first request fails. Nothing is sent to any server of mine or the author's. If you do not use that button, Snotch makes no network requests of its own.
 - **Clipboard history is local and sensitive.** Clipboard text is read locally and kept in local storage in the app's user data folder. Contents that look sensitive are skipped automatically, including clipboard entries marked excluded by password managers or the OS, entries copied from known password managers, private key blocks, Luhn-valid card numbers, and high-entropy secret-like strings. You can pause monitoring or clear history at any time from the Clipboard tab. Clipboard history is not uploaded anywhere.
 - There is no telemetry, analytics, crash reporting, advertising, account system, or auto-updater.
 - The renderer is sandboxed by a strict Content Security Policy and only loads local files, local fonts, and local Font Awesome assets.
 
-Because clipboard history can contain personal text, treat `%APPDATA%\snotch` as private data. Quit Snotch and delete that folder to reset settings and clear locally stored history.
+Because clipboard history can contain personal text, treat `%APPDATA%\com.saif.snotch` as private data. Quit Snotch and delete that folder to reset settings and clear locally stored history.
 
 ## FAQ
 
@@ -143,29 +142,20 @@ In **Auto** idle mode, Snotch shows a thin line while a normal app window is in 
 Auto and Glass Auto themes show the gradient only when Windows provides album artwork for the current media session. Static Black, White, and Glass themes never show a song gradient.
 
 **Where are my tasks and settings stored?**
-In `%APPDATA%\snotch` on Windows. Nothing is synced between computers.
+In `%APPDATA%\com.saif.snotch` on Windows. Nothing is synced between computers.
 
 **How do I reset everything?**
-Quit Snotch from Settings or the tray icon, then delete `%APPDATA%\snotch`.
+Quit Snotch from Settings or the tray icon, then delete `%APPDATA%\com.saif.snotch`.
 
 ## Troubleshooting
 
-### Electron binary download is blocked
+### Rust or WebView2 toolchain errors
 
-`npm install` downloads the Electron binary and may fail behind a proxy, firewall, or restricted network. Try a mirror or proxy:
-
-```powershell
-$env:ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
-npm install
-```
-
-You can also configure `electron_mirror` in `.npmrc` or set `HTTP_PROXY` / `HTTPS_PROXY` for your environment, then remove `node_modules` and run `npm install` again. See the Electron installation documentation for other mirrors.
+`npm run tauri:dev` needs a working Rust toolchain and the MSVC build tools. Install Rust from [rustup.rs](https://rustup.rs) and the "Desktop development with C++" workload from Visual Studio Build Tools. If the window is blank, make sure the WebView2 runtime is installed (it ships with Windows 11).
 
 ### Antivirus or SmartScreen warning
 
-Release builds are not code-signed unless the maintainer adds a certificate, so Windows SmartScreen or some antivirus tools may warn when you first run the `.exe`. Use **More info → Run anyway** only if you downloaded the file from the official Releases page and trust it. If you prefer to avoid prebuilt binaries, run from source with `npm install` and `npm start`, or build locally with `npm run build`. Do not disable your antivirus globally.
-
-Some security tools also flag the bundled PowerShell helpers because they call Windows APIs for media keys, volume, and process stats. Those scripts run locally with `-ExecutionPolicy Bypass` only for the lifetime of the app.
+Release builds are not code-signed unless the maintainer adds a certificate, so Windows SmartScreen or some antivirus tools may warn when you first run the `.exe`. Use **More info → Run anyway** only if you downloaded the file from the official Releases page and trust it. If you prefer to avoid prebuilt binaries, run from source with `npm install` and `npm run tauri:dev`, or build locally with `npm run tauri:build`. Do not disable your antivirus globally.
 
 ### Media artwork is missing
 
@@ -177,9 +167,7 @@ Windows only exposes album artwork through System Media Transport Controls for s
 
 ### The notch does not open or media keys do nothing
 
-- Make sure Windows PowerShell 5.1 is available (`powershell.exe` on `PATH`). It is included with Windows 10 and 11.
 - Check whether another running Snotch instance holds the single-instance lock; the tray icon menu can quit it cleanly.
-- Antivirus or endpoint policy may block the PowerShell helper scripts; allow the app's own scripts or run from source and check the terminal for errors.
 
 ### The app looks blurry or is in the wrong place
 

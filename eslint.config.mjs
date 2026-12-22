@@ -18,35 +18,6 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ["main.js", "preload.js"],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: "commonjs",
-      globals: {
-        require: "readonly",
-        module: "readonly",
-        exports: "readonly",
-        process: "readonly",
-        __dirname: "readonly",
-        __filename: "readonly",
-        Buffer: "readonly",
-        console: "readonly",
-        setTimeout: "readonly",
-        clearTimeout: "readonly",
-        setInterval: "readonly",
-        clearInterval: "readonly",
-        URL: "readonly",
-        URLSearchParams: "readonly",
-        TextDecoder: "readonly",
-        TextEncoder: "readonly",
-      },
-    },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }],
-    },
-  },
-  {
     files: ["src/js/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,

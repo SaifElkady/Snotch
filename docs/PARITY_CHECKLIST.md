@@ -1,14 +1,14 @@
 # Tauri Migration Feature-Parity Checklist
 
-This checklist tracks the Electron → Tauri 2 migration. An item is ticked only after the behavior was built and verified in the phase report. Electron stays runnable until parity is complete and its removal is explicitly approved.
+This checklist tracks the Electron → Tauri 2 migration. An item is ticked only after the behavior was built and verified in the phase report. Electron removal was explicitly approved by the maintainer on 2026-12-23.
 
 ## Phase 1 — Tauri foundation and native bridge
 
 - [x] Shared renderer moved to `src/` (`index.html`, `styles.css`, `js/`, `fonts/`, `assets/`) and Font Awesome vendored locally.
-- [x] Electron remains runnable from `src/` (`npm start` still loads the shared renderer).
+- [x] Electron fallback removed after explicit approval (main process, preload, PowerShell helpers, Electron devDependencies).
 - [x] Tauri 2.x app uses vanilla HTML/JS (`src/index.html`) with `identifier: com.saif.snotch` and `productName: Snotch`.
 - [x] Frameless transparent always-on-top skip-taskbar non-resizable window, centered at the top of the selected display.
-- [x] Typed `invoke()` commands + events replace `window.api` for Tauri; Electron fallback stays isolated in `src/js/bridge.js`.
+- [x] Typed `invoke()` commands + events replace `window.api`; the bridge is Tauri-only.
 - [x] Official plugins registered: `clipboard-manager`, `autostart`, `updater`, `notification` (+ `single-instance`).
 - [x] Capabilities are minimal (`core:default` only, main window only).
 - [x] No PowerShell, `Add-Type`, or `keybd_event` in Tauri code; all legacy PowerShell helpers replaced with native Rust/Win32/WinRT.
@@ -110,13 +110,13 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Cross-cutting constraints
 
-- [ ] No new runtime Electron npm dependencies.
-- [ ] Local fonts only; no external font/CDN requests.
-- [ ] CSP local-only plus explicitly approved media/network domains.
-- [ ] EN default + Arabic RTL-safe layouts; no scrolling.
-- [ ] In-island `flash(...)` used for user notices.
-- [ ] Existing 14 localStorage keys unchanged; new keys additive only (`display`, `pixelShift`, `idleHide`, `idleAfter`, `radioStation`).
-- [ ] Theme behavior preserved: black/white/glass static, auto/glass-auto gradient, default auto.
-- [ ] Electron `dist/` and old `.exe` not rebuilt unless explicitly requested.
-- [ ] No push/tag/publish without explicit approval.
-- [ ] Electron code remains until parity verified and removal approved.
+- [x] No new runtime Electron npm dependencies.
+- [x] Local fonts only; no external font/CDN requests.
+- [x] CSP local-only plus explicitly approved media/network domains.
+- [x] EN default + Arabic RTL-safe layouts; no scrolling.
+- [x] In-island `flash(...)` used for user notices.
+- [x] Existing 14 localStorage keys unchanged; new keys additive only (`display`, `pixelShift`, `idleHide`, `idleAfter`, `radioStation`).
+- [x] Theme behavior preserved: black/white/glass static, auto/glass-auto gradient, default auto.
+- [x] Electron `dist/` and old `.exe` not rebuilt unless explicitly requested.
+- [x] No push/tag/publish without explicit approval.
+- [x] Electron code removed after parity review and explicit maintainer approval (2026-12-23).
