@@ -133,6 +133,38 @@ Electron was replaced with Tauri 2.x in phases. Electron removal was explicitly 
 - System loopback audio (WASAPI) is not wired; recordings are video-only (the planned fallback when loopback is unavailable). The encoder already accepts PCM via `send_frame_with_audio` if this is added later.
 - Manual UI click-through of the recorder tile (start/stop/status/timer) was not automated; the real capture smoke covers the backend pipeline.
 
+## Phase 4 — Performance and packaging
+
+### Changed
+
+- **Stats collection:** the sysinfo worker already suspends process/network/disk refresh (and drops its cached handles) whenever the Monitor tab is not subscribed; the renderer subscribes only on the `mon` tab. Verified in `src-tauri/src/stats.rs`.
+- **Media progress loop:** `mediaFrame()` now runs only when the Home tab is open, a track is Playing, and the island is open; otherwise it falls back to a 500 ms poll instead of a 60 fps RAF loop.
+- **Renderer caps:** sparkline histories capped at 24 points (was 40); album-art thumbnail long edge 112 px (was 160); dominant-color sampling grid 16×16 (was 26×26).
+- **Font Awesome:** new `scripts/subset-fontawesome.mjs` (`npm run subset:fa`) regenerates `src/vendor/fontawesome/css/subset.min.css` from the npm package, keeping base/utility rules plus only referenced icon rules. `index.html` loads the subset; unused `.ttf` faces were deleted (`.woff2` kept for solid/regular/brands).
+- **Packaging:** NSIS is the single bundle target (`src-tauri/tauri.conf.json`), current-user install mode.
+
+### Verification
+
+- `npm run test:renderer` → 9 passed, including new source checks for the 24-point cap, 500 ms media poll, 16 px sampling, 112 px artwork, and a Font Awesome coverage test (every `fa-*` class used in `src/` exists in `subset.min.css`; every referenced `.woff2` is vendored).
+- `npm run lint` and `npm run format:check` clean.
+- Font Awesome CSS reduced from 73.9 KB to 12.7 KB; 705 KB of unused `.ttf` files removed.
+- `npm run tauri:build` produces a single NSIS installer under `src-tauri/target/release/bundle/nsis/`.
+
+### Measurements
+
+| Metric         | Electron (baseline)         | Tauri 2                                                                             |
+| -------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| Idle RAM       | not captured before removal | 374–442 MB across 7 processes (app + WebView2)                                      |
+| Idle CPU       | not captured before removal | 9–26% of one core over 30 s samples (WebView2 dominates; `snotch.exe` itself ~1.4%) |
+| Installer size | not captured before removal | 4.20 MiB (`Snotch_2.0.0_x64-setup.exe`, 4,403,109 bytes)                            |
+| App binary     | —                           | 16.4 MB (`snotch.exe`, release)                                                     |
+
+The Electron baseline is no longer measurable: Electron was removed from the repository at the maintainer's request before these measurements were taken. Tauri numbers are measured with `scripts/measure-idle.ps1` (app + WebView2 children, 10 s warmup, 30 s sample) and the NSIS installer size.
+
+### Open items
+
+- Electron before/after numbers are unavailable; only the Tauri figures are reported.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

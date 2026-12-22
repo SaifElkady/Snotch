@@ -29,6 +29,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:renderer": "node --test test/renderer.test.mjs",
+    "subset:fa": "node scripts/subset-fontawesome.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"

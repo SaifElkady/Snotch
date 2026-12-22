@@ -1,6 +1,6 @@
 # Snotch
 
-<img src="assets/icon.png" width="96" height="96" alt="Snotch icon" align="right" />
+<img src="src/assets/icon.png" width="96" height="96" alt="Snotch icon" align="right" />
 
 A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times, clipboard history, shortcuts, and system stats one pointer move away.
 

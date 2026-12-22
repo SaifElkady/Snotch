@@ -1021,7 +1021,7 @@ function parse(txt) {
 /* pull 3 dominant colors out of the cover and turn them into a soft gradient backdrop */
 function artGradient(img) {
   try {
-    const n = 26,
+    const n = 16,
       c = document.createElement("canvas");
     c.width = c.height = n;
     const x = c.getContext("2d", { willReadFrequently: true });
@@ -1077,7 +1077,7 @@ function artGradient(img) {
 function shrink(src, cb) {
   const i = new Image();
   i.onload = () => {
-    const s = 160 / Math.max(i.width, i.height, 1),
+    const s = 112 / Math.max(i.width, i.height, 1),
       c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(i.width * s));
     c.height = Math.max(1, Math.round(i.height * s));
