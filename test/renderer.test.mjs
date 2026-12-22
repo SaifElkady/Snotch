@@ -283,6 +283,20 @@ test("performance caps: 24-point histories, 112 px art, 16 px gradient sampling"
   assert.match(coreSource, /112 \/ Math\.max\(i\.width, i\.height, 1\)/);
 });
 
+test("updater wiring: bridge commands, settings controls, and progress events", () => {
+  const bridgeSource = read("src/js/bridge.js");
+  for (const command of ["update_check", "update_install", "restart_app", "app_version"]) {
+    assert.match(bridgeSource, new RegExp(command), `bridge should invoke ${command}`);
+  }
+  assert.match(bridgeSource, /onUpdateProgress/);
+  assert.match(bridgeSource, /onUpdateReady/);
+  assert.match(viewsSource, /id="updchk"/);
+  assert.match(viewsSource, /id="updgo"/);
+  assert.match(viewsSource, /id="updstatus"/);
+  assert.match(appSource, /bridge\.onUpdateProgress/);
+  assert.match(appSource, /bridge\.onUpdateReady/);
+});
+
 test("Font Awesome subset covers every icon class referenced by the app", () => {
   const subset = read("src/vendor/fontawesome/css/subset.min.css");
   const sources = [read("src/index.html"), coreSource, viewsSource, appSource, stylesSource];

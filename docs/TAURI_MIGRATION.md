@@ -165,6 +165,34 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 - Electron before/after numbers are unavailable; only the Tauri figures are reported.
 
+## Phase 5 — GitHub Releases updater
+
+### Changed
+
+- **Updater commands (`src-tauri/src/lib.rs`):** `app_version`, `update_check` (returns the current version and the available version, if any), `update_install` (re-checks, downloads and installs, emitting `update-progress` with `{downloaded, total, pct}` and `update-ready`), and `restart_app`. A pure `progress_pct` helper is unit-tested.
+- **Updater config:** `tauri.conf.json` keeps the GitHub `latest.json` endpoint and committed public key, uses NSIS passive install mode, and now sets `createUpdaterArtifacts: true` so builds produce signed updater artifacts.
+- **Settings UI:** a new Updates card shows the app version, a **Check for updates** button, a **Download & install** button (shown only when an update is available), and a status line covering checking / up to date / available / downloading % / ready / error. EN and AR strings added.
+
+### Verification
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → 30 passed, 0 failed (includes `progress_pct` bounds/unknown-total test).
+- `npm run test:renderer` → 10 passed, including an updater wiring test (bridge commands, Settings controls, progress/ready listeners).
+- Keypair check: the base64 public key in `tauri.conf.json` matches `%USERPROFILE%\.tauri\snotch.key.pub`; the private key is outside the repository.
+- `npm run lint` and `npm run format:check` clean.
+- Font Awesome subset regenerated for the new update icons and still passes the coverage test.
+
+### Manual test steps
+
+1. Open Settings → Updates; the card shows the current version.
+2. Press **Check for updates**: with no newer release it shows "You're up to date."; with a newer published release it shows "Update vX available." and the install button.
+3. Press **Download & install**: the status shows the download percentage, then the NSIS installer runs and the app restarts.
+4. Disconnect the network and press **Check for updates**: the status shows the error state.
+
+### Open items
+
+- End-to-end check/download/install could not be exercised: it needs a published GitHub release with `latest.json` and a signed artifact (no publish without approval).
+- GitHub Actions secrets for signing are covered in Phase 11.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

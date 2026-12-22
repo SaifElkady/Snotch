@@ -120,9 +120,9 @@ The prayer-time calculation runs entirely offline once a city or coordinates are
 Snotch is local-first.
 
 - Everything runs on your device. Media metadata comes from Windows System Media Transport Controls, system stats are read locally by the Rust backend, and tasks, notes, timers, and settings are stored on your computer only.
-- The **only network call** the app can make is the optional **Use my location** lookup in Settings. It requests approximate coordinates from `ipwho.is` and falls back to `ipapi.co` if the first request fails. Nothing is sent to any server of mine or the author's. If you do not use that button, Snotch makes no network requests of its own.
+- Network calls happen only when you trigger them: the optional **Use my location** lookup in Settings (approximate coordinates from `ipwho.is`, falling back to `ipapi.co`) and the manual **Check for updates** flow, which contacts GitHub Releases and downloads an update only after you confirm. Nothing is sent to any server of mine or the author's.
 - **Clipboard history is local and sensitive.** Clipboard text is read locally and kept in local storage in the app's user data folder. Contents that look sensitive are skipped automatically, including clipboard entries marked excluded by password managers or the OS, entries copied from known password managers, private key blocks, Luhn-valid card numbers, and high-entropy secret-like strings. You can pause monitoring or clear history at any time from the Clipboard tab. Clipboard history is not uploaded anywhere.
-- There is no telemetry, analytics, crash reporting, advertising, account system, or auto-updater.
+- There is no telemetry, analytics, crash reporting, advertising, or account system. Updates are manual: the app contacts GitHub only when you press **Check for updates** in Settings (and downloads only if you confirm).
 - The renderer is sandboxed by a strict Content Security Policy and only loads local files, local fonts, and local Font Awesome assets.
 
 Because clipboard history can contain personal text, treat `%APPDATA%\com.saif.snotch` as private data. Quit Snotch and delete that folder to reset settings and clear locally stored history.

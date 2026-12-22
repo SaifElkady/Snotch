@@ -123,6 +123,11 @@ const V = {
       <div class="setfield"><span>${t("waterInterval")}</span><button type="button" class="btn fx" data-water-every ${water.on ? "" : "disabled"}>${t("waterEvery", { min: water.every })}</button></div>
       <label class="swrow"><input type="checkbox" id="su"><span>${t("launchAtStartup")}</span></label>
       <button class="btn fx quitbtn" id="q"><i class="fa-solid fa-power-off"></i> ${t("quitApp")}</button>
+    </section>
+    <section class="scard">
+      <div class="shead"><i class="fa-solid fa-cloud-arrow-down"></i> ${t("updates")}</div>
+      <div class="setfield"><span id="updver">${t("versionLabel", { v: "…" })}</span><div class="setrow"><button class="btn fx" id="updchk"><i class="fa-solid fa-rotate"></i> ${t("checkUpdates")}</button><button class="btn fx" id="updgo" hidden><i class="fa-solid fa-download"></i> ${t("installUpdate")}</button></div></div>
+      <div class="sub" id="updstatus"></div>
     </section></div>`,
 };
 
@@ -483,6 +488,11 @@ const B = {
       const c = $("#su");
       if (c) c.checked = v;
     });
+    bridge.appVersion().then((v) => {
+      const el = $("#updver");
+      if (el && v) el.textContent = t("versionLabel", { v });
+    });
+    drawUpdate();
     const menu = $("#setting-menu");
     menu.onclick = (e) => {
       const option = e.target.closest(".setting-option");
@@ -571,6 +581,14 @@ const B = {
       }
       if (b.id === "q") {
         bridge.quit();
+        return;
+      }
+      if (b.id === "updchk") {
+        checkUpdates();
+        return;
+      }
+      if (b.id === "updgo") {
+        installUpdate();
         return;
       }
       upd();

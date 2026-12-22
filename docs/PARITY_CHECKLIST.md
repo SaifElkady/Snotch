@@ -54,11 +54,11 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 5 — GitHub Releases updater
 
-- [ ] Updater keypair generated with `tauri signer generate`; private key stored only outside repo/GitHub Actions secrets.
-- [ ] Public key + `latest.json` endpoint configured (`https://github.com/SaifElkady/Snotch/releases/latest/download/latest.json`).
-- [ ] Settings "Check for updates" flow: Up to date / Available / Downloading (progress) / Ready to restart / Error.
-- [ ] Update installer/restart flow implemented and documented.
-- [ ] Updater tests pass.
+- [x] Updater keypair generated with `tauri signer generate`; private key stored only outside repo/GitHub Actions secrets. _(Private/public keys at `%USERPROFILE%\.tauri\snotch.key`; public key verified to match the config.)_
+- [x] Public key + `latest.json` endpoint configured (`https://github.com/SaifElkady/Snotch/releases/latest/download/latest.json`).
+- [x] Settings "Check for updates" flow: Up to date / Available / Downloading (progress) / Ready to restart / Error. _(Updates card in Settings with version, check, download & install, and status line.)_
+- [x] Update installer/restart flow implemented and documented. _(NSIS passive install; `update_install` emits progress and installs; `restart_app` command provided.)_
+- [x] Updater tests pass. _(Unit test for progress percentage + renderer wiring tests; end-to-end needs a published release.)_
 
 ## Phase 6 — Quran radio
 
