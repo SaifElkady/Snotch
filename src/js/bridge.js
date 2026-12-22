@@ -118,6 +118,11 @@ const bridge = (() => {
       fire("restart_app");
     },
 
+    /** @param {string} url */
+    openUrl(url) {
+      fire("open_url", { url: String(url ?? "") });
+    },
+
     /** @param {(p: {downloaded: number, total: number|null, pct: number|null}) => void} cb */
     onUpdateProgress(cb) {
       on("update-progress", cb);

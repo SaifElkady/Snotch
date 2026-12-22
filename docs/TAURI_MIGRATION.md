@@ -263,6 +263,27 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - Acquire a certificate: apply to SignPath Foundation or buy an Authenticode certificate, then add the repository secrets.
 - SmartScreen reputation remains a real limitation regardless of signing.
 
+## Phase 9 — Portfolio-ready repository
+
+### Changed
+
+- **README:** installation section rewritten for the NSIS installer, About section added (Saif Elkady → `https://saifelkafy.pages.dev`, GitHub repo), and the Tauri requirements/commands were already updated in earlier phases.
+- **Settings About card:** shows the app version and opens the author site or the GitHub repository through a new allow-listed `open_url` command (`ShellExecuteW`; only the two app URLs are accepted).
+- **CHANGELOG:** `2.0.0` entry summarizing the Tauri rewrite, recorder, updater, radio, OLED settings, performance work, and Electron removal.
+- **Version:** bumped to `2.0.0` in `package.json`/`package-lock.json` (already `2.0.0` in `src-tauri/Cargo.toml` and `tauri.conf.json`).
+- **Release workflow:** generates `latest.json` (version, notes, date, updater signature and download URL) from the signed `.nsis.zip` and attaches it to the GitHub release.
+
+### Verification
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → 30 passed, 0 failed, 1 ignored.
+- `npm run test:renderer` → 12 passed; `npm run lint`, `npm run format:check`, and `npm run check:source` clean.
+- Workflow YAML parses under Prettier.
+
+### Open items
+
+- Screenshots and a GIF are still placeholders; capture them from a desktop session and link them in the README.
+- The release workflow cannot be exercised without a tag and repository secrets (no publish without approval).
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
