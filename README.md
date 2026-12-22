@@ -37,26 +37,9 @@ The app itself needs no Python, no database, and no cloud account.
 
 ## Installation
 
-### 1. Portable executable (no installation)
+Download the latest installer from the [Releases page](https://github.com/SaifElkady/Snotch/releases/latest) and run `Snotch_<version>_x64-setup.exe`. It installs per user (no admin prompt by default) and can create Desktop and Start Menu shortcuts. Builds are unsigned unless signed, so Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
 
-Download and run `Snotch-1.0.0-portable.exe` directly:
-
-[Download Snotch 1.0.0 portable .exe](https://github.com/SaifElkady/Snotch/releases/download/v1.0.0/Snotch-1.0.0-portable.exe)
-
-The portable build unpacks to a temporary folder and starts right away. It keeps its settings in `%APPDATA%\snotch`. Because builds are not code-signed, Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
-
-### 2. PowerShell installation
-
-Download the NSIS installer and run it from PowerShell:
-
-```powershell
-Invoke-WebRequest -Uri "https://github.com/SaifElkady/Snotch/releases/download/v1.0.0/Snotch-1.0.0-setup.exe" -OutFile "$env:TEMP\Snotch-1.0.0-setup.exe"
-Start-Process "$env:TEMP\Snotch-1.0.0-setup.exe" -Wait
-```
-
-The installer walks through a normal per-user installation and can create Desktop and Start Menu shortcuts. The same SmartScreen note applies to unsigned builds.
-
-You can find both files and future versions on the [Releases page](https://github.com/SaifElkady/Snotch/releases/latest).
+Updates are on demand: open **Settings → Updates** and press **Check for updates**.
 
 ## Install and run from source
 
@@ -174,6 +157,10 @@ Windows only exposes album artwork through System Media Transport Controls for s
 ### The app looks blurry or is in the wrong place
 
 Snotch positions itself on the primary display. Use Windows display scaling settings that match your monitor, restart Snotch after changing display scaling, or report the display configuration in a bug report.
+
+## About
+
+Built by [Saif Elkady](https://saifelkafy.pages.dev). The source code lives at [github.com/SaifElkady/Snotch](https://github.com/SaifElkady/Snotch).
 
 ## Contributing
 

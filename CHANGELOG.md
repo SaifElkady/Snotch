@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-23
+
+### Changed
+
+- Rebuilt the Windows app on Tauri 2 and Rust. Electron, the preload bridge, and the PowerShell helpers are gone; native Win32/WinRT code handles media, system stats, clipboard filtering, input, and window management.
+- Added a native screen recorder (Windows Graphics Capture + Media Foundation MP4/H.264) with a Tools-tab status line and elapsed timer.
+- Added an in-app GitHub Releases updater with check, download progress, install, and restart states.
+- Added Quran radio to the Pray tab, with pinned CSP origin, buffering/playing/error states, and automatic reconnect.
+- Added OLED pixel shift and idle hiding, both configurable in Settings.
+- Added a Font Awesome subset, capped sparkline histories, gated media animation, and paused sysinfo collection outside the Monitor tab.
+- Hardened the renderer: storage failures no longer break rendering, invalid prayer methods fall back, stale reminder keys are pruned, media bar cache keys cannot collide, and the `.auto` theme no longer leaks into controls.
+- New NSIS-only installer target with updater artifacts.
+
+### Removed
+
+- Electron runtime and build tooling, `preload.js`, `main.js`, and the PowerShell helper scripts.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

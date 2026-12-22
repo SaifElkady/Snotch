@@ -132,6 +132,10 @@ const V = {
       <div class="shead"><i class="fa-solid fa-cloud-arrow-down"></i> ${t("updates")}</div>
       <div class="setfield"><span id="updver">${t("versionLabel", { v: "…" })}</span><div class="setrow"><button class="btn fx" id="updchk"><i class="fa-solid fa-rotate"></i> ${t("checkUpdates")}</button><button class="btn fx" id="updgo" hidden><i class="fa-solid fa-download"></i> ${t("installUpdate")}</button></div></div>
       <div class="sub" id="updstatus"></div>
+    </section>
+    <section class="scard">
+      <div class="shead"><i class="fa-solid fa-circle-info"></i> ${t("about")}</div>
+      <div class="setfield"><span>Snotch <span id="aboutver"></span></span><div class="setrow"><button class="btn fx" data-url="https://saifelkafy.pages.dev">${t("author")}</button><button class="btn fx" data-url="https://github.com/SaifElkady/Snotch"><i class="fa-brands fa-github"></i> GitHub</button></div></div>
     </section></div>`,
 };
 
@@ -506,6 +510,8 @@ const B = {
     bridge.appVersion().then((v) => {
       const el = $("#updver");
       if (el && v) el.textContent = t("versionLabel", { v });
+      const ab = $("#aboutver");
+      if (ab && v) ab.textContent = "v" + v;
     });
     drawUpdate();
     const menu = $("#setting-menu");
@@ -599,6 +605,10 @@ const B = {
         S("idleAfter", idleAfter);
         b.textContent = t("minutesN", { n: idleAfter });
         markActivity();
+      }
+      if (b.dataset.url) {
+        bridge.openUrl(b.dataset.url);
+        return;
       }
       if (b.id === "q") {
         bridge.quit();

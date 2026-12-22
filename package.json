@@ -1,6 +1,6 @@
 {
   "name": "snotch",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A hover-to-open notch-style island for Windows 10/11 with media controls, tasks, timers, prayer times, clipboard history, and system stats.",
   "author": "Saif Elkady",
   "license": "MIT",

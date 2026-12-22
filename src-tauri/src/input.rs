@@ -167,6 +167,20 @@ fn shell_open(file: PCWSTR) {
     }
 }
 
+pub fn open_url(url: &str) {
+    let wide = windows::core::HSTRING::from(url);
+    unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            windows::core::PCWSTR::from_raw(wide.as_ptr()),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
 pub fn open_screen_clip() {
     shell_open(w!("ms-screenclip:"));
 }

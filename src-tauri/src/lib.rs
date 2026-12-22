@@ -330,6 +330,20 @@ fn restart_app(app: AppHandle) {
 }
 
 #[tauri::command]
+fn open_url(url: String) -> bool {
+    // Only the app's own links can be opened from the renderer.
+    const ALLOWED: [&str; 2] = [
+        "https://saifelkafy.pages.dev",
+        "https://github.com/SaifElkady/Snotch",
+    ];
+    if !ALLOWED.contains(&url.as_str()) {
+        return false;
+    }
+    input::open_url(&url);
+    true
+}
+
+#[tauri::command]
 fn volume(app: AppHandle, dir: i32) {
     if dir != 0 {
         input::queue_volume(app, dir);
@@ -458,6 +472,7 @@ pub fn run() {
             update_check,
             update_install,
             restart_app,
+            open_url,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Snotch")

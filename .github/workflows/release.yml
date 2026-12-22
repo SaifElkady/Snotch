@@ -71,6 +71,23 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.nsis.zip
             src-tauri/target/release/bundle/nsis/*.nsis.zip.sig
 
+      - name: Generate latest.json
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $conf.version
+          $zip = Get-ChildItem src-tauri/target/release/bundle/nsis/*.nsis.zip | Select-Object -First 1
+          $sig = (Get-Content "$($zip.FullName).sig" -Raw).Trim()
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$($zip.Name)"
+          $body = [ordered]@{
+            version = $version
+            notes = "Snotch $version"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{ "windows-x86_64" = @{ signature = $sig; url = $url } }
+          }
+          $body | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 latest.json
+          Get-Content latest.json
+
       - name: Publish GitHub Release
         shell: bash
         env:
@@ -80,6 +97,7 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe \
             src-tauri/target/release/bundle/nsis/*.nsis.zip \
             src-tauri/target/release/bundle/nsis/*.nsis.zip.sig \
+            latest.json \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Snotch ${GITHUB_REF_NAME}" \
             --generate-notes

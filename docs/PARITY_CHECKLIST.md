@@ -88,13 +88,13 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 9 — Portfolio-ready repository
 
-- [ ] README updated with Tauri stack, screenshots/GIFs, latest Release link, and About section.
-- [ ] About section names Saif Elkady and links `https://saifelkafy.pages.dev` in Settings and README.
-- [ ] `LICENSE` (MIT), `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING.md`, issue/PR templates, `THIRD_PARTY_NOTICES.md` up to date.
-- [ ] GitHub Actions CI builds Tauri on `windows-latest` with updater artifacts + `latest.json` and runs lint/format checks.
-- [ ] Release workflow publishes on tags `v*.*.*` (documented, not pushed without approval).
-- [ ] `.gitignore` excludes `node_modules/`, `target/`, `dist/`.
-- [ ] Version bumped consistently to 2.0.0.
+- [ ] README updated with Tauri stack, screenshots/GIFs, latest Release link, and About section. _(Tauri stack, Release link, and About done; screenshots/GIFs still pending.)_
+- [x] About section names Saif Elkady and links `https://saifelkafy.pages.dev` in Settings and README.
+- [x] `LICENSE` (MIT), `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING.md`, issue/PR templates, `THIRD_PARTY_NOTICES.md` up to date.
+- [x] GitHub Actions CI builds Tauri on `windows-latest` with updater artifacts + `latest.json` and runs lint/format checks. _(CI runs lint/format/tests/build; the signed updater artifacts and `latest.json` are produced by the release workflow.)
+- [x] Release workflow publishes on tags `v*.*.*` (documented, not pushed without approval).
+- [x] `.gitignore` excludes `node_modules/`, `target/`, `dist/`.
+- [x] Version bumped consistently to 2.0.0.
 
 ## Phase 10 — Auto open on startup
 
