@@ -32,6 +32,29 @@ Screenshots and a short GIF are planned under [`docs/`](docs/README.md). Add cap
 
 The app itself needs no Python, no database, and no cloud account.
 
+## Installation
+
+### 1. Portable executable (no installation)
+
+Download and run `Snotch-1.0.0-portable.exe` directly:
+
+[Download Snotch 1.0.0 portable .exe](https://github.com/SaifElkady/Snotch/releases/download/v1.0.0/Snotch-1.0.0-portable.exe)
+
+The portable build unpacks to a temporary folder and starts right away. It keeps its settings in `%APPDATA%\snotch`. Because builds are not code-signed, Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
+
+### 2. PowerShell installation
+
+Download the NSIS installer and run it from PowerShell:
+
+```powershell
+Invoke-WebRequest -Uri "https://github.com/SaifElkady/Snotch/releases/download/v1.0.0/Snotch-1.0.0-setup.exe" -OutFile "$env:TEMP\Snotch-1.0.0-setup.exe"
+Start-Process "$env:TEMP\Snotch-1.0.0-setup.exe" -Wait
+```
+
+The installer walks through a normal per-user installation and can create Desktop and Start Menu shortcuts. The same SmartScreen note applies to unsigned builds.
+
+You can find both files and future versions on the [Releases page](https://github.com/SaifElkady/Snotch/releases/latest).
+
 ## Install and run from source
 
 ```powershell
