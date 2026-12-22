@@ -243,6 +243,26 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 - Manual idle/restore behavior still needs a desktop check (unit tests cover the bounds and timers).
 
+## Phase 8 — Code signing pipeline
+
+### Changed
+
+- **Signing docs (`docs/CODE_SIGNING.md`):** SignPath Foundation application answers and steps, the trusted-certificate alternative, the secrets table, and an honest SmartScreen reputation caveat (a new certificate does not guarantee warning-free downloads).
+- **Release checklist (`docs/RELEASE_CHECKLIST.md`):** pre-tag checks, build commands with updater signing, VirusTotal scan, Microsoft false-positive submission, optional signing, and approval-gated publishing.
+- **Source check (`scripts/check-native.mjs`, `npm run check:source`):** fails if `PowerShell`, `Add-Type`, or the legacy `keybd_event` API reappear in `src-tauri/src` or `src` (word-boundary match so the `KEYBD_EVENT_FLAGS` constant used with `SendInput` is allowed).
+- **Workflows:** `ci.yml` and `release.yml` were rewritten for Tauri (they still referenced the removed Electron `npm run build`): Windows runner, npm lint/format/renderer tests/source check, Rust tests and build; release builds bundles with updater signing env, an optional Authenticode step that no-ops without secrets, artifact upload, and `gh release create`. `sign.yml` is a manual workflow for signing with certificate secrets.
+
+### Verification
+
+- `npm run check:source` → passes (no PowerShell/Add-Type/keybd_event in Tauri code).
+- All workflow YAML parses under Prettier (`npm run format:check`).
+- No signing was performed: there is no certificate or SignPath account in this environment, and the workflow steps are no-ops without secrets.
+
+### Open items
+
+- Acquire a certificate: apply to SignPath Foundation or buy an Authenticode certificate, then add the repository secrets.
+- SmartScreen reputation remains a real limitation regardless of signing.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

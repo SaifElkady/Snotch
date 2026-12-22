@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Lint and build smoke test
+    name: Lint, test, and build
     runs-on: windows-latest
 
     steps:
@@ -28,15 +28,25 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Build smoke test
-        run: npm run build
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Check formatting
+        run: npm run format:check
 
-      - name: Verify build artifacts
-        shell: pwsh
-        run: |
-          $exes = Get-ChildItem dist -Filter *.exe
-          $exes | Select-Object Name, Length
-          if (-not ($exes | Where-Object { $_.Name -match 'portable' })) { throw "Portable executable was not produced" }
-          if (-not ($exes | Where-Object { $_.Name -match 'setup' })) { throw "NSIS installer was not produced" }
+      - name: Renderer tests
+        run: npm run test:renderer
+
+      - name: Native source check
+        run: npm run check:source
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+      - name: Build smoke test
+        run: cargo build --manifest-path src-tauri/Cargo.toml
