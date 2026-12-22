@@ -139,7 +139,7 @@
           !flashing &&
           !wet &&
           (idle === "line" || (idle === "auto" && fg === "app"));
-        let w, h, r;
+        let w, h;
         if (isOpen) {
           w = OW[tab] ? OW[tab]() : 520;
           w = Math.max(220, Math.min(w, availW));
@@ -153,17 +153,14 @@
           }
           if (remeasure || panelH < 0) panelH = panel ? panel.offsetHeight : 0;
           h = 28 + Math.max(0, panelH);
-          r = 26;
         } else if (line) {
           w = 96;
           h = 4;
-          r = 4;
         } else {
           cv.font = barFont(isArabic(barText));
           w = Math.max(210, Math.min(520, Math.ceil(cv.measureText(barText).width) + 100));
           w = Math.max(220, Math.min(w, availW));
           h = 28;
-          r = 16;
         }
         /* snap line <-> notch so returning to the desktop feels immediate */
         const snap = !isOpen && wasLine !== line;
