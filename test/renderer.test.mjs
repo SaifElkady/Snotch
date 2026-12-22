@@ -1,0 +1,277 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const root = new URL("../", import.meta.url);
+const read = (rel) => readFileSync(new URL(rel, root), "utf8");
+const coreSource = read("src/js/core.js");
+const viewsSource = read("src/js/views.js");
+const appSource = read("src/js/app.js");
+const stylesSource = read("src/styles.css");
+
+function makeElement() {
+  const el = {
+    style: {},
+    dataset: {},
+    classList: {
+      add() {},
+      remove() {},
+      toggle() {},
+      contains() {
+        return false;
+      },
+    },
+    setAttribute() {},
+    removeAttribute() {},
+    querySelector() {
+      return makeElement();
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getBoundingClientRect() {
+      return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    },
+    appendChild() {},
+    addEventListener() {},
+    innerHTML: "",
+    textContent: "",
+  };
+  return el;
+}
+
+function makeContext({ failSetItem = false } = {}) {
+  const store = new Map();
+  const localStorage = {
+    getItem(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    setItem(k, v) {
+      if (failSetItem) throw new Error("storage unavailable");
+      store.set(k, String(v));
+    },
+    removeItem(k) {
+      store.delete(k);
+    },
+  };
+  const document = {
+    documentElement: {},
+    querySelector() {
+      return makeElement();
+    },
+    querySelectorAll() {
+      return [];
+    },
+    createElement() {
+      const el = makeElement();
+      el.getContext = () => ({
+        measureText: () => ({ width: 10 }),
+        clearRect() {},
+        fillText() {},
+        fillRect() {},
+        drawImage() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+        getImageData: () => ({ data: [] }),
+      });
+      return el;
+    },
+    addEventListener() {},
+    fonts: { ready: Promise.resolve() },
+  };
+  const ctx = {
+    console,
+    document,
+    localStorage,
+    navigator: { getBattery: () => Promise.resolve({ level: 1, charging: false }) },
+    window: {},
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    requestAnimationFrame: () => 0,
+    getComputedStyle: () => ({ getPropertyValue: () => "" }),
+    bridge: {
+      setLang() {},
+      clipPaused() {},
+      tool: () => Promise.resolve(false),
+      getDisplays: () => Promise.resolve([]),
+      setDisplay: () => Promise.resolve([]),
+      onDisplaysChanged() {},
+    },
+  };
+  vm.createContext(ctx);
+  return { ctx, store };
+}
+
+function loadCore(options) {
+  const env = makeContext(options);
+  vm.runInContext(coreSource, env.ctx, { filename: "core.js" });
+  return env;
+}
+
+function loadCoreAndViews(options) {
+  const env = loadCore(options);
+  vm.runInContext(viewsSource, env.ctx, { filename: "views.js" });
+  return env;
+}
+
+const evalIn = (ctx, code) => vm.runInContext(code, ctx);
+const evalJson = (ctx, body) =>
+  JSON.parse(vm.runInContext(`JSON.stringify((() => { ${body} })())`, ctx));
+
+function functionBody(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `function ${name} should exist`);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(open + 1, i);
+    }
+  }
+  assert.fail(`function ${name} should have a closing brace`);
+}
+
+test("S() tolerates localStorage failures and still saves normally", () => {
+  const failing = loadCore({ failSetItem: true });
+  assert.doesNotThrow(() => evalIn(failing.ctx, "S('k', { a: 1 })"));
+
+  const ok = loadCore();
+  evalIn(ok.ctx, "S('k', { a: 1 })");
+  assert.equal(ok.store.get("k"), '{"a":1}');
+});
+
+test("ptoday() and methodName() fall back to egypt for invalid methods", () => {
+  const { ctx } = loadCore();
+  const out = evalJson(
+    ctx,
+    `
+    const sample = (method) => {
+      PR.method = method;
+      ptc = { k: "", v: null };
+      return { list: ptoday().map((x) => [x.id, x.m]), name: methodName(method) };
+    };
+    return {
+      bogus: sample("bogus"),
+      inherited: sample("toString"),
+      missing: sample(undefined),
+      egypt: sample("egypt"),
+    };
+    `,
+  );
+  assert.equal(out.bogus.list.length, 6);
+  assert.deepEqual(out.bogus.list, out.egypt.list);
+  assert.deepEqual(out.inherited.list, out.egypt.list);
+  assert.deepEqual(out.missing.list, out.egypt.list);
+  assert.equal(out.bogus.name, out.egypt.name);
+  assert.equal(out.inherited.name, out.egypt.name);
+});
+
+test("pruneNotified keeps today's keys and drops previous days from tick()", () => {
+  const { ctx } = loadCore();
+  const out = evalJson(
+    ctx,
+    `
+    for (const k of [
+      "2026-12-21fajrnow",
+      "2026-12-22fajrnow",
+      "t42|2026-12-21|5",
+      "t42|2026-12-22|5",
+      "2026-12-22asru1",
+    ]) notified.add(k);
+    if (typeof pruneNotified !== "function") throw new Error("pruneNotified missing");
+    pruneNotified("2026-12-22");
+    return Array.from(notified).sort();
+    `,
+  );
+  assert.deepEqual(out, ["2026-12-22asru1", "2026-12-22fajrnow", "t42|2026-12-22|5"]);
+  const body = functionBody(appSource, "tick");
+  assert.match(body, /pruneNotified\(ds\)/);
+});
+
+test("bar() cache key distinguishes content that collided before", () => {
+  const { ctx } = loadCore();
+  const out = evalJson(
+    ctx,
+    `
+    if (typeof barCacheKey !== "function") throw new Error("barCacheKey missing");
+    const oldKey = (flashOn, ic, tx, eq, content) =>
+      (flashOn ? "f" : "") + ic.length + tx + eq + content;
+    const ic1 = "<i>";
+    const ic2 = ic1 + "x".repeat(28);
+    return {
+      oldCollides: oldKey(false, ic1, "12abc", false, false) === oldKey(false, ic2, "2abc", false, false),
+      newDistinct: barCacheKey(false, ic1, "12abc", false, false) !== barCacheKey(false, ic2, "2abc", false, false),
+      stable: barCacheKey(true, ic1, "x", true, false) === barCacheKey(true, ic1, "x", true, false),
+      distinctFlash: barCacheKey(true, ic1, "x", false, false) !== barCacheKey(false, ic1, "x", false, false),
+      distinctEq: barCacheKey(false, ic1, "x", true, false) !== barCacheKey(false, ic1, "x", false, false),
+      distinctContent: barCacheKey(false, ic1, "x", false, true) !== barCacheKey(false, ic1, "x", false, false),
+    };
+    `,
+  );
+  assert.equal(out.oldCollides, true);
+  assert.equal(out.newDistinct, true);
+  assert.equal(out.stable, true);
+  assert.equal(out.distinctFlash, true);
+  assert.equal(out.distinctEq, true);
+  assert.equal(out.distinctContent, true);
+  const body = functionBody(appSource, "bar");
+  assert.match(body, /barCacheKey\(flashOn, ic, tx, eq, content\)/);
+});
+
+test("batteryInfo() returns nothing for explicit null and keeps legacy fallback only for undefined", () => {
+  const { ctx } = loadCoreAndViews();
+  const out = evalJson(
+    ctx,
+    `
+    bat = { level: 0.5, charging: true };
+    stats = { battery: null };
+    const withNull = batteryInfo();
+    stats = { battery: undefined };
+    const withUndefined = batteryInfo();
+    stats = { battery: { level: 73, charging: true, minutes: null } };
+    const withData = batteryInfo();
+    stats = { battery: { level: 0, charging: false, minutes: null } };
+    const withZero = batteryInfo();
+    return { withNull, withUndefined, withData, withZero };
+    `,
+  );
+  assert.equal(out.withNull, null);
+  assert.equal(out.withUndefined.lvl, 50);
+  assert.equal(out.withUndefined.sub, "Charging");
+  assert.equal(out.withData.lvl, 73);
+  assert.equal(out.withData.sub, "Charging");
+  assert.equal(out.withZero.lvl, 0);
+});
+
+test(".auto theme variables are scoped to the island so the focus checkbox label is unaffected", () => {
+  const css = stylesSource.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[2].includes("--bg"));
+  assert.ok(rules.length > 0, "theme rules should exist");
+  for (const [, prelude, body] of rules) {
+    const selectors = prelude.split(",").map((s) => s.trim());
+    if (!body.includes("--bg: #000")) continue;
+    assert.ok(
+      !selectors.includes(".auto"),
+      `bare .auto must not receive theme variables: ${selectors.join(", ")}`,
+    );
+    assert.ok(selectors.includes("#island.auto"), "auto theme should still style #island.auto");
+  }
+  assert.match(css, /\.frow \.auto\s*\{/);
+});
+
+test("@keyframes spin is present, balanced, and referenced by .locbtn.busy", () => {
+  const css = stylesSource.replace(/\/\*[\s\S]*?\*\//g, "");
+  let depth = 0;
+  for (const ch of css) {
+    if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+    assert.ok(depth >= 0, "CSS braces must not close early");
+  }
+  assert.equal(depth, 0, "CSS braces must be balanced");
+  assert.match(css, /\.locbtn\.busy i\s*\{[^}]*animation:\s*spin\b/);
+  assert.match(css, /@keyframes spin\s*\{[^{}]*to\s*\{[^{}]*rotate\(360deg\)/);
+});

@@ -11,6 +11,7 @@ export default [
       "src/vendor/**",
       "docs/**",
       "src-tauri/**",
+      "test/**",
       "target/**",
       ".superpowers/**",
     ],
