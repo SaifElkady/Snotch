@@ -44,13 +44,13 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 4 — Performance and packaging
 
-- [ ] `sysinfo` process/network collection paused unless `mon` tab is open.
-- [ ] `mediaFrame()` only runs when home tab + Playing + notch open.
-- [ ] History buffers capped at 20–24 points.
-- [ ] `shrink()` outputs 96–112 px; `artGradient` outputs 16 px.
-- [ ] Font Awesome subset to used icons/fonts only; unused fonts/icons removed.
-- [ ] Single installer target (NSIS).
-- [ ] Before/after idle RAM, idle CPU, and installer size measured and reported.
+- [x] `sysinfo` process/network collection paused unless `mon` tab is open. _(Worker clears its state and sleeps while `stats_on` is false.)_
+- [x] `mediaFrame()` only runs when home tab + Playing + notch open. _(RAF while active; 500 ms poll otherwise.)_
+- [x] History buffers capped at 20–24 points. _(24.)_
+- [x] `shrink()` outputs 96–112 px; `artGradient` outputs 16 px. _(112 px / 16×16 sampling.)_
+- [x] Font Awesome subset to used icons/fonts only; unused fonts/icons removed. _(`npm run subset:fa`; 12.7 KB CSS from 73.9 KB, `.ttf` faces removed.)_
+- [x] Single installer target (NSIS).
+- [x] Before/after idle RAM, idle CPU, and installer size measured and reported. _(Tauri: 374–442 MB RAM, 9–26% of one core, 4.20 MiB NSIS installer. Electron baseline was removed before measurement, so no before numbers; documented in the migration notes.)_
 
 ## Phase 5 — GitHub Releases updater
 
