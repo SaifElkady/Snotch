@@ -152,7 +152,7 @@ function pickerData(kind) {
   if (kind === "method")
     return {
       items: Object.keys(METHODS).map((value) => [value, methodName(value)]),
-      selected: PR.method,
+      selected: Object.hasOwn(METHODS, PR.method) ? PR.method : "egypt",
       label: t("chooseMethod"),
       maxCols: 2,
       minW: 170,
@@ -498,6 +498,7 @@ const B = {
         return;
       }
       if (kind === "method") {
+        if (!Object.hasOwn(METHODS, value)) return;
         PR.method = value;
         S("pray", PR);
         setPickerLabel("method", methodName(value), t("methodLabel", { name: methodName(value) }));

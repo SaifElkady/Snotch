@@ -69,6 +69,38 @@ Electron is being replaced with Tauri 2.x in phases while the Electron build sta
 - Tray menu item activation is implemented but only tray creation was runtime-checked.
 - `notify` uses the official notification plugin, which has no silent flag; notification sound behavior may differ slightly from Electron's silent `Notification`.
 
+## Phase 2 — Renderer defect fixes
+
+### Changed
+
+- **`S()` storage guard:** `S()` in `src/js/core.js` is wrapped in try/catch, matching `L()`, so a failing `localStorage.setItem` (e.g., storage disabled/privacy mode) never breaks rendering.
+- **Prayer method fallback and validation:** added `methodDef(id)` (falls back to `METHODS.egypt`), normalized `methodName(id)` for unknown ids, `ptoday()` now calls `calcPrayer(..., methodDef(PR.method))`, stored `PR.method` is normalized at load, and the method picker (`selected`) and the picker selection handler validate values against the `METHODS` keys.
+- **Stale notification pruning:** added `pruneNotified(day)` in `src/js/core.js`; `tick()` calls `pruneNotified(ds)` each tick so `notified` keys from previous days are removed (task keys `t{id}|{day}|…`, prayer keys `{day}{id}…`).
+- **Collision-free bar cache key:** `bar()` now builds its cache key with `barCacheKey(flashOn, ic, tx, eq, content)`, a content-based `JSON.stringify([flashOn ? "f" : "", ic, tx, !!eq, !!content])`; the old key (`ic.length + tx + eq + content`) collided for different icons of the same length.
+- **`.auto` CSS scoping:** the black theme rule `.black, .auto { … }` became `.black, #island.auto { … }` so the `.frow .auto` control (auto-start checkbox) no longer inherits black theme variables; `#island.auto` still styles the island when the auto theme is selected.
+- **`@keyframes spin` verified:** single keyframes block, balanced braces, and `.locbtn.busy i` references `spin`.
+- **Battery `null` handling:** `batteryInfo()` in `src/js/views.js` returns no battery for an explicit `null`; the legacy `bat` fallback applies only when `stats.battery === undefined` (backend `stats.rs` already emits explicit `null`).
+
+### Verification
+
+- `npm run test:renderer` (new Node `--test` script, `test/renderer.test.mjs`) → **7 passed, 0 failed**: S storage failure tolerance, `ptoday()`/`methodName()` fallback for invalid methods, prune of stale `notified` keys, bar cache key distinctness/stability, batteryInfo null vs undefined vs data, `.auto` CSS scoping assertions, `@keyframes spin` balance and usage.
+- `npm run lint` → clean; `npm run format:check` → all files match Prettier.
+- Node vm load smoke: `src/js/bridge.js`, `core.js`, `views.js`, `app.js` all load in order (with DOM/localStorage/bridge mocks) and expose `pruneNotified`, `barCacheKey`, `methodDef`, `batteryInfo`, `ptoday`, `tick`, `bar`, `applyLook`, `S`, `clearNotified`.
+- Source checks: no unguarded `METHODS[...]` indexing remains (only `methodDef`/`methodName`); grep for `barKey =` confirms `bar()` uses `barCacheKey`.
+- Electron still loads the shared `src/` renderer via `npm start` (no Electron API usage was changed).
+
+### Manual test steps
+
+1. Block `localStorage.setItem` (e.g., via devtools override) and confirm the island still renders (no exception from `S()`).
+2. Set `pray.method` to an invalid value (e.g., `"bogus"`) and confirm the Prayer tab still lists Egyptian Authority prayers.
+3. Add a stale key to `notified` (e.g., `notified.add("2026-12-21fajrnow")`) and confirm it is pruned on the next `tick()`.
+4. Emit two media states with identical `ic.length + tx + eq + content` but different icon content and confirm both bars render (old key collided).
+5. Switch the theme to `auto` and confirm the Settings "Auto start" checkbox (`.frow .auto`) keeps its own styling instead of inheriting black theme variables.
+
+### Open items
+
+- None hard. Behavior was verified via unit tests, source checks, and a load smoke; manual UI spot checks (storage failure, stale key pruning, bar collision simulation) are recommended on a real WebView2 session.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

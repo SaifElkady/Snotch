@@ -24,14 +24,14 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 2 — Renderer defect fixes
 
-- [ ] `S()` wrapped in try/catch so storage failures never break rendering.
-- [ ] `ptoday()` falls back to `METHODS[PR.method] ?? METHODS.egypt`.
-- [ ] Stale `notified` keys for previous days pruned in `tick()`.
-- [ ] `bar()` cache key has no collisions (content-based, e.g. `JSON.stringify`).
-- [ ] Backend emits `battery: null` explicitly; UI handles `null` without wrong fallback.
-- [ ] `.auto` CSS collision (theme class vs `.frow .auto` control) fixed.
-- [ ] `@keyframes spin` verified/balanced.
-- [ ] Renderer fix tests pass.
+- [x] `S()` wrapped in try/catch so storage failures never break rendering.
+- [x] `ptoday()` falls back to `METHODS[PR.method] ?? METHODS.egypt`; method name/validation guards invalid ids (fallback to `egypt`).
+- [x] Stale `notified` keys for previous days pruned in `tick()` via `pruneNotified(ds)`.
+- [x] `bar()` cache key has no collisions (content-based, e.g. `JSON.stringify`).
+- [x] Backend emits `battery: null` explicitly; UI returns no battery for `null` (legacy `bat` fallback only for `undefined`).
+- [x] `.auto` CSS collision (theme class vs `.frow .auto` control) fixed (theme rule scoped to `#island.auto`).
+- [x] `@keyframes spin` verified/balanced.
+- [x] Renderer fix tests pass (`npm run test:renderer`, 7 tests).
 
 ## Phase 3 — Native screen recorder
 
