@@ -1,0 +1,76 @@
+# Snotch Tauri Migration Notes
+
+Electron is being replaced with Tauri 2.x in phases while the Electron build stays runnable until parity is complete and removal is approved. This file records architecture decisions, per-phase reports, verification evidence, and open items.
+
+## Architecture
+
+- **Shared renderer:** `src/index.html`, `src/styles.css`, `src/js/`, `src/fonts/`, `src/assets/`, and vendored Font Awesome under `src/vendor/fontawesome/`. Electron loads the same files via `main.js`; Tauri serves them as `frontendDist`.
+- **Bridge:** `src/js/bridge.js` detects `window.__TAURI__` (enabled via `withGlobalTauri`) and maps the old `window.api` surface to typed `invoke()` calls and Tauri events. When not running under Tauri it proxies the legacy Electron preload bridge; this is the only module that reads `window.api`.
+- **Native backend:** `src-tauri/` (Rust 2021) owns window management, monitor/DPI positioning, GSMTC media, foreground/fullscreen detection, `SendInput` media/volume keys, Core Audio volume reads, system stats, clipboard filtering, location lookup, tray, tools, and state persistence. No PowerShell, `Add-Type`, or `keybd_event` is used.
+- **Capabilities:** `src-tauri/capabilities/default.json` grants only `core:default` to the `main` window. Plugins used from Rust (`clipboard-manager`, `autostart`, `notification`, `updater`, `single-instance`) are not exposed to the webview beyond Rust commands.
+- **CSP:** local-only by default (`default-src 'self'`; inline styles allowed for existing dynamic CSS; images limited to `self`/`data:`; `connect-src` limited to Tauri IPC). Phase 6 adds only the verified Quran radio stream origin to `media-src`.
+
+## Decisions and rulings
+
+- **Identifier/product name:** `com.saif.snotch` / `Snotch`; first Tauri release version `2.0.0`. Existing Electron `dist/` artifacts are left untouched unless requested.
+- **Fresh Tauri profile:** localStorage is not imported automatically from Electron; users keep the old Electron settings if still running, and Tauri starts fresh with the same default values.
+- **Monitor picker:** Primary is the default; users may pick a specific display in Settings. Rendered via the existing display i18n keys already present in `core.js`. The new additive localStorage key is `display`.
+- **Location lookup:** button-only ("Use my location") to match the documented privacy promise; automatic IP lookup on startup/day-change was removed.
+- **Tauri hover tracking:** Tauri's `set_ignore_cursor_events(true)` does not forward mouse-move events like Electron's `{forward:true}`. The Rust backend therefore polls the cursor at 50 ms while the window is visible and not hidden by fullscreen detection, emitting logical window-relative `cursor-position` events; the renderer's existing hit-testing still drives click-through state. Cost if wrong: slightly more IPC than Electron while visible; measured in Phase 4.
+- **Recorder:** native Rust `Windows.Graphics.Capture` + Media Foundation MP4 (Phase 3; recommendation: `windows-capture` crate), not a WebView `getDisplayMedia` flow.
+
+## Phase 1 — Tauri foundation and native bridge
+
+### Changed
+
+- **Shared renderer:** moved `index.html`, `styles.css`, `js/`, `fonts/`, and `assets/` into `src/`; Font Awesome CSS and webfonts are vendored under `src/vendor/fontawesome/`. Electron (`main.js`/`preload.js`) loads the same `src/index.html` so `npm start` keeps working.
+- **Bridge:** added `src/js/bridge.js`, the only module that reads `window.api`. Under Tauri (`window.__TAURI__`, enabled via `withGlobalTauri`) it maps every legacy bridge call to typed `invoke()` commands and Tauri events (`stats`, `clip`, `clip-skip`, `media-state`, `cursor-position`, `displays-changed`); without Tauri it proxies the Electron preload API. Renderer changes were limited to using the bridge, adding the display picker, and making location lookup a manual button.
+- **Tauri scaffold:** `src-tauri/` with `identifier: com.saif.snotch`, `productName: Snotch`, version `2.0.0`, `frontendDist: ../src`. Window is frameless, transparent, always-on-top, skip-taskbar, non-resizable, initially hidden, centered at the top of the selected display. CSP is local-only. Capability `default.json` grants only `core:default` to the `main` window.
+- **Plugins:** `single-instance` (registered first), `autostart`, `clipboard-manager`, `notification`, and `updater` (pubkey + GitHub `latest.json` endpoint, passive install mode) are initialized in Rust.
+- **Native Rust backend (no PowerShell / `Add-Type` / `keybd_event`):**
+  - `window.rs` — monitor snapshot/list, physical↔logical DPI scaling, top-center bounds, native `ShowWindow(SW_SHOWNOACTIVATE)`/`SW_HIDE`, native `WS_EX_TRANSPARENT | WS_EX_LAYERED` click-through, 50 ms cursor-relative polling, 2 s monitor-signature watch with reposition + `displays-changed`.
+  - `media.rs` — GSMTC session/media properties, timeline, thumbnail (base64 + MIME), playback status, foreground app/desktop/self resolution via Win32, and fullscreen detection that hides/restores the island. Emits the legacy `media-state` JSON contract (`none`, `fgOnly`, `thumb`, `mime`, etc.).
+  - `input.rs` — `SendInput` media keys, `ms-screenclip:` screenshot URI, `rec` via Win+Shift+R, lock workstation, calculator, task manager, queued volume keys, Core Audio `eMultimedia` endpoint volume read, and keep-awake via `SetThreadExecutionState`.
+  - `stats.rs` — `sysinfo` CPU/RAM/disk/network/top processes plus battery; battery absent is serialized as explicit `null`. Stats collection only runs while subscribed.
+  - `clipboard.rs` — clipboard polling with privacy formats (`ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore`, `CanIncludeInClipboardHistory`), password-manager foreground suppression, private-key/card/Luhn/email/URL/high-entropy filters, pause throttle, and skip notifications.
+  - `location.rs` — blocking `ipwho.is` → `ipapi.co` lookup with parser tests, invoked only by the Settings location button.
+  - `tray.rs` — localized tray icon/menu with startup toggle + quit; `state.json` stores language in `%APPDATA%\com.saif.snotch`.
+  - `bounds.rs`, `clip_filter.rs`, `media_logic.rs` — pure logic covered by 24 unit tests.
+- **Native window visibility fix:** exposed the window with native `ShowWindow(SW_SHOWNOACTIVATE)` and applied click-through with `SetWindowLongPtrW` instead of Tauri's `show()`/`set_ignore_cursor_events()` so tao's internal flag diff cannot re-hide the window or strip `WS_EX_TRANSPARENT`.
+
+### Verification
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → **24 passed, 0 failed**.
+- `cargo build --manifest-path src-tauri/Cargo.toml` → succeeded (debug).
+- `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` → clean.
+- `npm run lint` → clean; `npm run format:check` → all files match Prettier.
+- `src-tauri` grep for `powershell|Add-Type|keybd_event` → no matches.
+- **Smoke test (debug build, WebView2 remote debugging + Win32/screen inspection):**
+  - Renderer loads `http://tauri.localhost/`, `window.__TAURI__` and `bridge` present; `state.json` created with `{"lang":"en"}` (IPC `set_lang` ran).
+  - On-screen screenshot confirms the transparent island renders at the top center with no background rectangle; closed state is the compact line (`96×4` at rest), cursor hover opens the full panel (`480×178`, then `840×347` on the Monitor tab), moving away restores closed state (`hover=false`, `inside=false`).
+  - Window style includes `WS_EX_TOPMOST`; ignore-cursor state toggles `WS_EX_TRANSPARENT` (click-through outside island, interactive inside).
+  - DPI/display: Tauri reports logical `1536×864` at `scaleFactor 1.25`; window CSS viewport `980×99` (DPR 1.25) maps to physical 1225 px and centers at physical x ≈ 348. Cursor coordinates emitted in logical CSS px matched the physical cursor after 1.25× conversion. (The initial apparent 980 px physical rect was due to DPI-unaware PowerShell coordinate virtualization.)
+  - `media-state` events delivered `fg/exe/full/none`; `stats` delivered CPU/RAM/disk/network/battery/processes and `volume_get` returned the master volume; clipboard external change delivered as `clip` and `copy_text` wrote the system clipboard; `startup_get` returned `false`; `awake` toggled `true`; `displays_get`/`set_display` (valid id and bogus id fallback) returned the display list; `quit_app` exited the process.
+  - Single-instance: launching a second `snotch.exe` exited immediately while the first stayed alive.
+  - Fullscreen: a full-screen foreground test window caused the island window to hide (`TauriVis=False`) and restore (`TauriVis=True`) after it closed; foreground `full` remained `false` for the PowerShell test host (non-fullscreen).
+  - Tray: `tray_icon_app` and tray icon windows are created at startup; `state.json` language persistence verified. Menu clicks were not automated.
+  - Electron: `npm start` launched the Electron process successfully from the shared `src/` renderer.
+  - Display picker markup is rendered in Settings; single-display runtime only (see Open items).
+- **Manual test steps:**
+  1. `cargo test --manifest-path src-tauri/Cargo.toml --lib` and `cargo build --manifest-path src-tauri/Cargo.toml`.
+  2. Run `src-tauri\target\debug\snotch.exe`; confirm the island is centered at the top of the primary display over the desktop, opens on hover, and clicks pass through outside it.
+  3. Open Home, Monitor, clipboard, tools, and Settings tabs; check stats live values, clipboard copy/paste capture, volume read, display picker options, tray menu (startup toggle, Quit), and language switch persist after reopening.
+  4. Play/pause media in a media app and confirm title/artist/artwork/progress and media keys; enter a fullscreen video and confirm the island hides and returns on exit.
+  5. Run `npm start` to confirm the Electron build still runs from `src/`.
+
+### Open items
+
+- Hardware verification on multiple physical monitors / live monitor hot-plug was not possible in this single-display environment; display selection math, fallback, and monitor-change polling are implemented and unit-tested. Verify on a multi-monitor setup before release.
+- Tray menu item activation is implemented but only tray creation was runtime-checked.
+- `notify` uses the official notification plugin, which has no silent flag; notification sound behavior may differ slightly from Electron's silent `Notification`.
+
+## Open items needing user action
+
+- GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
+- SignPath Foundation application or trusted code-signing certificate (Phase 8).
+- Approval before removing Electron code, and before any push/tag/publish.

@@ -108,6 +108,7 @@ const V = {
       <div class="setfield"><span>${t("language")}</span><div class="seg"><button class="btn fx" data-lang="en" lang="en">English</button><button class="btn fx" data-lang="ar" lang="ar">العربية</button></div></div>
       <div class="setfield"><span>${t("theme")}</span><div class="themestack"><div class="seg"><button class="btn fx" data-look="black"><i class="fa-solid fa-moon"></i> ${t("black")}</button><button class="btn fx" data-look="white"><i class="fa-solid fa-sun"></i> ${t("white")}</button><button class="btn fx" data-look="glass"><i class="fa-solid fa-droplet"></i> ${t("glass")}</button></div><div class="seg"><button class="btn fx" data-look="auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${t("themeAuto")}</button><button class="btn fx" data-look="glass-auto"><i class="fa-solid fa-wand-magic-sparkles"></i> ${t("themeGlassAuto")}</button></div></div></div>
       <div class="setfield"><span>${t("idle")}</span><div class="seg"><button class="btn fx" data-idle="auto">${t("auto")}</button><button class="btn fx" data-idle="notch">${t("notch")}</button><button class="btn fx" data-idle="line">${t("line")}</button></div></div>
+      <div class="setfield"><span>${t("display")}</span><button type="button" class="setting-picker" data-picker="display" aria-label="${esc(t("displayLabel", { name: displayLabelText() }))}" aria-haspopup="listbox" aria-expanded="false"><span class="setting-value">${esc(displayLabelText())}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button></div>
     </section>
     <section class="scard">
       <div class="shead"><i class="fa-solid fa-mosque"></i> ${t("tabPrayer")}</div>
@@ -156,6 +157,23 @@ function pickerData(kind) {
       maxCols: 2,
       minW: 170,
     };
+  if (kind === "display") {
+    const items = [["primary", t("primary")]];
+    for (const d of displays) {
+      const name = d.label || d.name || t("displayName", { n: (d.index || 0) + 1 });
+      const label = d.primary
+        ? t("displayItemPrimary", { name, w: d.width, h: d.height, primary: t("primary") })
+        : t("displayItem", { name, w: d.width, h: d.height });
+      if (d.id !== "primary") items.push([String(d.id), label]);
+    }
+    return {
+      items,
+      selected: displayPref,
+      label: t("chooseDisplay"),
+      maxCols: 1,
+      minW: 190,
+    };
+  }
   return { items: [], selected: null, label: "", maxCols: 1, minW: 160 };
 }
 
@@ -487,6 +505,27 @@ const B = {
         upd();
         return;
       }
+      if (kind === "display") {
+        displayPref = value;
+        S("display", displayPref);
+        closePicker(true);
+        bridge
+          .setDisplay(displayPref)
+          .then((list) => {
+            if (Array.isArray(list) && list.length) displays = list;
+            normalizeDisplayPref();
+            setAvailW();
+            setPickerLabel(
+              "display",
+              displayLabelText(),
+              t("displayLabel", { name: displayLabelText() }),
+            );
+            lay = "";
+            layout();
+          })
+          .catch(() => {});
+        return;
+      }
     };
     view.onclick = (e) => {
       const picker = e.target.closest("[data-picker]");
@@ -658,8 +697,33 @@ function setPickerLabel(kind, label, aria) {
   trigger.querySelector(".setting-value").textContent = label;
   if (aria) trigger.setAttribute("aria-label", aria);
 }
+function displayById(id) {
+  return displays.find((x) => String(x.id) === String(id));
+}
+function shownDisplay() {
+  if (displayPref && displayPref !== "primary") {
+    const picked = displayById(displayPref);
+    if (picked) return picked;
+  }
+  return displays.find((x) => x.primary) || displays[0];
+}
+function displayLabelText() {
+  const d = shownDisplay();
+  if (!d) return t("primary");
+  if (d.primary && (!displayPref || displayPref === "primary")) return t("primary");
+  const name = d.label || d.name || t("displayName", { n: (d.index || 0) + 1 });
+  return t("displayItem", { name, w: d.width, h: d.height });
+}
+function normalizeDisplayPref() {
+  if (displayPref === "primary") return;
+  if (!displayById(displayPref)) {
+    displayPref = "primary";
+    S("display", displayPref);
+  }
+}
 function setAvailW() {
-  const d = displays.find((x) => x.primary) || displays[0];
+  normalizeDisplayPref();
+  const d = shownDisplay();
   availW = d ? Math.max(220, d.width - 24) : 1200;
 }
 function monUI() {

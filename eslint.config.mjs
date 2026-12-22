@@ -2,7 +2,18 @@ import js from "@eslint/js";
 
 export default [
   {
-    ignores: ["node_modules/**", "dist/**", "out/**", "fonts/**", "assets/**", "docs/**"],
+    ignores: [
+      "node_modules/**",
+      "dist/**",
+      "out/**",
+      "src/fonts/**",
+      "src/assets/**",
+      "src/vendor/**",
+      "docs/**",
+      "src-tauri/**",
+      "target/**",
+      ".superpowers/**",
+    ],
   },
   js.configs.recommended,
   {
@@ -35,7 +46,7 @@ export default [
     },
   },
   {
-    files: ["js/**/*.js"],
+    files: ["src/js/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",

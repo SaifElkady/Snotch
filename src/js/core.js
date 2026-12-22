@@ -1,5 +1,4 @@
 const $ = (s) => document.querySelector(s),
-  bridge = window.api,
   island = $("#island"),
   view = $("#view");
 const L = (k, d) => {
@@ -427,6 +426,7 @@ let tab = "home",
   notes = L("notes", []),
   look = L("look", "auto"),
   idle = L("idle", "auto"),
+  displayPref = String(L("display", "primary") || "primary"),
   showDone = !!L("showDone", false),
   draftR = 0,
   editingId = null,

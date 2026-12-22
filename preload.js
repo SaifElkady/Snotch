@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("api", {
   setLang: (l) => ipcRenderer.send("lang-set", l),
   setPosition: (p) => ipcRenderer.send("position-set", p),
   getDisplays: () => ipcRenderer.invoke("displays-get"),
+  setDisplay: (id) => ipcRenderer.invoke("displays-set", id),
   setSize: (w, h) => ipcRenderer.send("island-size", { w, h }),
   clipPaused: (p) => ipcRenderer.send("clip-pause", p),
   volume: (d) => ipcRenderer.send("volume", d),
@@ -24,4 +25,5 @@ contextBridge.exposeInMainWorld("api", {
   onMedia: (cb) => ipcRenderer.on("media-state", (e, d) => cb(d)),
   onVolume: (cb) => ipcRenderer.on("volume", (e, v) => cb(v)),
   onCursorPosition: (cb) => ipcRenderer.on("cursor-position", (e, p) => cb(p)),
+  onDisplaysChanged: (cb) => ipcRenderer.on("displays-changed", (e, d) => cb(d)),
 });

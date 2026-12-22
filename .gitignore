@@ -5,6 +5,12 @@ node_modules/
 dist/
 out/
 release/
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# Local plan/ledger scratch
+.superpowers/
 
 # Logs
 *.log
