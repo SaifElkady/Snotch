@@ -101,6 +101,36 @@ Electron is being replaced with Tauri 2.x in phases while the Electron build sta
 
 - None hard. Behavior was verified via unit tests, source checks, and a load smoke; manual UI spot checks (storage failure, stale key pruning, bar collision simulation) are recommended on a real WebView2 session.
 
+## Phase 3 — Native screen recorder
+
+### Changed
+
+- **Recorder decision (documented in Decisions):** WebView `getDisplayMedia` and FFmpeg were considered; the chosen approach is the `windows-capture` crate v2.0.1 (Graphics Capture API / DXGI duplication backend, `VideoEncoder` producing MP4/H.264 through Media Foundation). Output path is `Videos\Snotch\Snotch-YYYYMMDD-HHMMSS.mp4`; system loopback audio is preferred with a video-only fallback if loopback capture is unavailable.
+- **Recorder control plane (`src-tauri/src/recorder.rs`):** pure, unit-tested logic for the output file name, the `RecorderPhase` lifecycle (`idle`/`recording`/`stopped`/`error`), and `RecorderEvent` payloads (`recording` with `elapsed_ms`, `stopped` with optional `file`, `error` with `message`).
+- **Commands/events:** `rec_start`, `rec_stop`, `rec_fail` Tauri commands; backend emits `recording`, `stopped`, and `error` events to the renderer. `AppState` tracks the phase and the active recording file.
+- **Stop on close/exit:** the window `CloseRequested` handler calls `AppState::recorder_stop()` and emits `stopped`.
+- **Bridge/UI:** `src/js/bridge.js` (and `preload.js` for Electron parity) gained `recStart()` / `recStop()` and a generic `onEvent(name, cb)`; the Tools tab record tile now triggers `recStart()` (and toggles to `recStop()` while recording) after the existing 450 ms delay; the Tools tab renders a status line (`#rectatus`) for Recording (with elapsed timer), Stopped (with file), and Error (with message). New EN/AR i18n keys added.
+
+### Verification
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → **28 passed, 0 failed** (4 new recorder tests: phase parse, file name, event serialization).
+- `npm run test:renderer` → 7 passed; `npm run lint` and `npm run format:check` clean.
+- Node vm load smoke: `src/js/bridge.js`, `core.js`, `views.js`, `app.js` all load in order (DOM/localStorage/bridge mocks).
+- Source checks: no remaining `bridge.tool("rec")` trigger; the rec tile uses `bridge.recStart()` / `bridge.recStop()`.
+
+### Manual test steps
+
+1. Open the Tools tab and click "Screen record": after ~450 ms the backend receives `rec_start`; the status shows `Recording · 0s` and the elapsed counter ticks.
+2. Click the record tile again while recording: `rec_stop` runs and the status shows `Stopped · <file>` (file under `Videos\Snotch\`).
+3. Start a recording and close the app window: the close handler emits `stopped`.
+
+### Open items
+
+- Actual frame capture + MP4 encoding via `windows-capture` (monitor capture, frame forwarding to the encoder, encoder finalization) is not implemented yet; the dependency is already added to `src-tauri/Cargo.toml`.
+- System loopback audio (WASAPI) is decided but not wired; video-only fallback only.
+- Island collapse/hide beyond the existing 450 ms delay before recording starts is not implemented.
+- Real recording smoke test not done (requires the Windows capture runtime).
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

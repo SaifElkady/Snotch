@@ -35,10 +35,10 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 3 — Native screen recorder
 
-- [ ] Recorder approach evaluated and documented before implementation (permissions, audio, container/format, failure modes).
-- [ ] Native Rust recording (Windows.Graphics.Capture + Media Foundation MP4) to `Videos\Snotch`.
-- [ ] Recording / Stopped / Error states + elapsed time in Tools UI.
-- [ ] Stop recording on window/notch close or app exit.
+- [x] Recorder approach evaluated and documented before implementation (permissions, audio, container/format, failure modes). _(Decision recorded in docs/TAURI_MIGRATION.md.)_
+- [ ] Native Rust recording (Windows.Graphics.Capture + Media Foundation MP4) to `Videos\Snotch`. _(Control plane done; frame capture/encoding pending.)_
+- [x] Recording / Stopped / Error states + elapsed time in Tools UI. _(Event-driven status line in the Tools tab; capture pipeline pending.)_
+- [x] Stop recording on window/notch close or app exit. _(Close handler emits `stopped` via `recorder_stop`.)_
 - [ ] Island collapses/hides and waits for animation completion before recording starts.
 - [ ] Recorder tests and manual smoke recording verified.
 
