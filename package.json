@@ -30,6 +30,7 @@
     "format:check": "prettier --check .",
     "test:renderer": "node --test test/renderer.test.mjs",
     "subset:fa": "node scripts/subset-fontawesome.mjs",
+    "check:source": "node scripts/check-native.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"

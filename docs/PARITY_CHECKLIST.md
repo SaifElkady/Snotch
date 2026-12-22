@@ -80,11 +80,11 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 8 — Code signing pipeline
 
-- [ ] Signing approach documented (SignPath Foundation or trusted certificate) with exact application/workflow steps.
-- [ ] SmartScreen reputation limitation stated honestly in docs.
-- [ ] Release checklist covers VirusTotal scan and Microsoft false-positive report.
-- [ ] Source check script confirms no PowerShell/Add-Type/keybd_event in Tauri code.
-- [ ] Optional signing workflow gated on repository secrets; no secrets/keys committed.
+- [x] Signing approach documented (SignPath Foundation or trusted certificate) with exact application/workflow steps. _(`docs/CODE_SIGNING.md`.)_
+- [x] SmartScreen reputation limitation stated honestly in docs. _(New certificates may still warn; reputation is earned over time.)_
+- [x] Release checklist covers VirusTotal scan and Microsoft false-positive report. _(`docs/RELEASE_CHECKLIST.md`.)_
+- [x] Source check script confirms no PowerShell/Add-Type/keybd_event in Tauri code. _(`npm run check:source` → `scripts/check-native.mjs`.)_
+- [x] Optional signing workflow gated on repository secrets; no secrets/keys committed. _(`.github/workflows/sign.yml` and a no-op signing step in `release.yml`; secrets are referenced, never stored.)_
 
 ## Phase 9 — Portfolio-ready repository
 
