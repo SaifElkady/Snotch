@@ -8,7 +8,11 @@ const L = (k, d) => {
     return d;
   }
 };
-const S = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const S = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+};
 /* ---------- i18n ---------- */
 const I18N = {
   en: {
@@ -390,6 +394,8 @@ const esc = (s) =>
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
+const barCacheKey = (flashOn, ic, tx, eq, content) =>
+  JSON.stringify([flashOn ? "f" : "", ic, tx, !!eq, !!content]);
 const AR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const isArabic = (s) => AR_RE.test(String(s || ""));
 function setText(el, text) {
@@ -526,6 +532,9 @@ let hover = false,
   lastAppStr = null,
   vol = { value: 40, pending: 0, until: 0, hideT: null };
 const notified = new Set();
+function pruneNotified(day = dayKey()) {
+  for (const k of notified) if (!k.includes(day)) notified.delete(k);
+}
 let openPicker = null;
 let idSeq = 0;
 const newId = () => {
@@ -593,6 +602,8 @@ const METHODS = {
   makkah: ["Umm al-Qura", 18.5, "90"],
   isna: ["ISNA", 15, 15],
 };
+const methodDef = (id) => (Object.hasOwn(METHODS, id) ? METHODS[id] : METHODS.egypt);
+if (!Object.hasOwn(METHODS, PR.method)) PR.method = "egypt";
 const CITY_AR = {
   Tanta: "طنطا",
   Cairo: "القاهرة",
@@ -682,7 +693,10 @@ function syncPrayDone(d = new Date()) {
   if (ch) S("prayDone", prayDone);
   return ch;
 }
-const methodName = (id) => (lang === "ar" ? METHOD_AR[id] || METHODS[id][0] : METHODS[id][0]);
+const methodName = (id) => {
+  const key = Object.hasOwn(METHODS, id) ? id : "egypt";
+  return lang === "ar" ? METHOD_AR[key] || METHODS[key][0] : METHODS[key][0];
+};
 const NAMES = [
   ["fajr", "Fajr", "الفجر"],
   ["sunrise", "Sunrise", "الشروق"],
@@ -749,7 +763,7 @@ function ptoday() {
   const d = new Date(),
     k = d.toDateString() + JSON.stringify(PR);
   if (ptc.k !== k) {
-    const T = calcPrayer(d, prayCoords(), METHODS[PR.method]);
+    const T = calcPrayer(d, prayCoords(), methodDef(PR.method));
     ptc = {
       k,
       v: NAMES.map(([id, n, ar]) => ({
