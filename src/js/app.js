@@ -361,7 +361,9 @@ function mediaUI() {
   updateVolHud();
 }
 function mediaFrame() {
-  if (tab === "home" && M.title && M.status === "Playing") {
+  const active =
+    tab === "home" && M.title && M.status === "Playing" && island.classList.contains("open");
+  if (active) {
     const pos = curPos(),
       pf = $("#pf"),
       p0 = $("#p0");
@@ -371,7 +373,9 @@ function mediaFrame() {
       if (p0.textContent !== s) p0.textContent = s;
     }
   }
-  requestAnimationFrame(mediaFrame);
+  /* poll at frame rate only while the progress bar is visible; idle cheaply otherwise */
+  if (active) requestAnimationFrame(mediaFrame);
+  else setTimeout(mediaFrame, 500);
 }
 
 function upd() {
@@ -705,7 +709,7 @@ document.addEventListener("focusout", () => setTimeout(open, 50));
 function pushHist(s) {
   const push = (a, v) => {
     a.push(+v || 0);
-    if (a.length > 40) a.shift();
+    if (a.length > 24) a.shift();
   };
   push(hist.cpu, s.cpu);
   push(hist.ram, s.ram);

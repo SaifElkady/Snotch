@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const root = new URL("../", import.meta.url);
@@ -274,4 +274,34 @@ test("@keyframes spin is present, balanced, and referenced by .locbtn.busy", () 
   assert.equal(depth, 0, "CSS braces must be balanced");
   assert.match(css, /\.locbtn\.busy i\s*\{[^}]*animation:\s*spin\b/);
   assert.match(css, /@keyframes spin\s*\{[^{}]*to\s*\{[^{}]*rotate\(360deg\)/);
+});
+
+test("performance caps: 24-point histories, 112 px art, 16 px gradient sampling", () => {
+  assert.match(appSource, /a\.length > 24\) a\.shift\(\)/);
+  assert.match(appSource, /setTimeout\(mediaFrame, 500\)/);
+  assert.match(coreSource, /const n = 16,/);
+  assert.match(coreSource, /112 \/ Math\.max\(i\.width, i\.height, 1\)/);
+});
+
+test("Font Awesome subset covers every icon class referenced by the app", () => {
+  const subset = read("src/vendor/fontawesome/css/subset.min.css");
+  const sources = [read("src/index.html"), coreSource, viewsSource, appSource, stylesSource];
+  const used = new Set();
+  for (const text of sources) {
+    for (const [name] of text.matchAll(/fa-[a-z0-9-]+/g)) {
+      if (!name.endsWith("-")) used.add(name);
+    }
+  }
+  assert.ok(used.size > 40, `expected many icons, found ${used.size}`);
+  for (const name of used) {
+    assert.ok(subset.includes(`.${name}`), `missing .${name} in subset.min.css`);
+  }
+  /* every woff2 referenced by the subset must be vendored (v4 compatibility is legacy-only) */
+  for (const [, ref] of subset.matchAll(/url\(\.\.\/webfonts\/([^)]+\.woff2)\)/g)) {
+    if (ref === "fa-v4compatibility.woff2") continue;
+    assert.ok(
+      existsSync(new URL(`src/vendor/fontawesome/webfonts/${ref}`, root)),
+      `missing ${ref}`,
+    );
+  }
 });
