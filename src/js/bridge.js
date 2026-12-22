@@ -99,6 +99,35 @@ const bridge = (() => {
       return call("rec_stop", undefined, false);
     },
 
+    /** @returns {Promise<string>} */
+    appVersion() {
+      return call("app_version", undefined, "");
+    },
+
+    /** @returns {Promise<{current: string, available: string|null}>} */
+    updateCheck() {
+      return call("update_check", undefined, { current: "", available: null });
+    },
+
+    /** @returns {Promise<void>} */
+    updateInstall() {
+      return call("update_install", undefined, undefined);
+    },
+
+    restartApp() {
+      fire("restart_app");
+    },
+
+    /** @param {(p: {downloaded: number, total: number|null, pct: number|null}) => void} cb */
+    onUpdateProgress(cb) {
+      on("update-progress", cb);
+    },
+
+    /** @param {() => void} cb */
+    onUpdateReady(cb) {
+      on("update-ready", cb);
+    },
+
     /** @param {boolean} subscribed */
     statsSub(subscribed) {
       fire("stats_sub", { on: !!subscribed });

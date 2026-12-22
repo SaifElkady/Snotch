@@ -264,6 +264,71 @@ fn rec_fail(app: AppHandle, message: String) -> bool {
     true
 }
 
+/// Percentage of a download completed, rounded down; `None` when the total is unknown.
+fn progress_pct(downloaded: u64, total: Option<u64>) -> Option<u8> {
+    total
+        .filter(|t| *t > 0)
+        .map(|t| ((downloaded.min(t) * 100) / t) as u8)
+}
+
+#[derive(serde::Serialize)]
+struct UpdateStatus {
+    current: String,
+    available: Option<String>,
+}
+
+#[tauri::command]
+async fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<UpdateStatus, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(UpdateStatus {
+        current: app.package_info().version.to_string(),
+        available: update.map(|u| u.version),
+    })
+}
+
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+
+    let mut downloaded = 0u64;
+    let emitter = app.clone();
+    update
+        .download_and_install(
+            move |chunk, total| {
+                downloaded += chunk as u64;
+                let _ = emitter.emit(
+                    "update-progress",
+                    json!({
+                        "downloaded": downloaded,
+                        "total": total,
+                        "pct": progress_pct(downloaded, total),
+                    }),
+                );
+            },
+            move || {
+                let _ = app.emit("update-ready", ());
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
 #[tauri::command]
 fn volume(app: AppHandle, dir: i32) {
     if dir != 0 {
@@ -389,6 +454,10 @@ pub fn run() {
             rec_start,
             rec_stop,
             rec_fail,
+            app_version,
+            update_check,
+            update_install,
+            restart_app,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Snotch")
@@ -399,4 +468,19 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_pct_is_bounded_and_handles_unknown_total() {
+        assert_eq!(progress_pct(0, Some(100)), Some(0));
+        assert_eq!(progress_pct(25, Some(100)), Some(25));
+        assert_eq!(progress_pct(100, Some(100)), Some(100));
+        assert_eq!(progress_pct(150, Some(100)), Some(100));
+        assert_eq!(progress_pct(10, None), None);
+        assert_eq!(progress_pct(10, Some(0)), None);
+    }
 }

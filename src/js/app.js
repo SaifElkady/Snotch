@@ -864,6 +864,68 @@ bridge.onEvent("error", (e) => {
   recError = e && e.message ? e.message : "";
   setRecStatus();
 });
+/* updater: check → download/install → ready/error */
+let updPhase = "idle",
+  updVersion = null,
+  updPct = 0,
+  updError = null;
+function drawUpdate() {
+  const st = $("#updstatus"),
+    go = $("#updgo");
+  if (st) {
+    st.textContent =
+      updPhase === "checking"
+        ? t("updChecking")
+        : updPhase === "latest"
+          ? t("updLatest")
+          : updPhase === "available"
+            ? t("updAvailable", { v: updVersion || "" })
+            : updPhase === "downloading"
+              ? t("updDownloading", { p: updPct })
+              : updPhase === "ready"
+                ? t("updReady")
+                : updPhase === "error"
+                  ? t("updError") + (updError ? " · " + updError : "")
+                  : "";
+  }
+  if (go) go.hidden = updPhase !== "available";
+}
+function checkUpdates() {
+  updPhase = "checking";
+  updError = null;
+  drawUpdate();
+  bridge
+    .updateCheck()
+    .then((r) => {
+      updVersion = r && r.available ? r.available : null;
+      updPhase = updVersion ? "available" : "latest";
+      drawUpdate();
+    })
+    .catch((e) => {
+      updPhase = "error";
+      updError = String(e);
+      drawUpdate();
+    });
+}
+function installUpdate() {
+  updPhase = "downloading";
+  updPct = 0;
+  drawUpdate();
+  bridge.updateInstall().catch((e) => {
+    updPhase = "error";
+    updError = String(e);
+    drawUpdate();
+  });
+}
+bridge.onUpdateProgress((p) => {
+  updPhase = "downloading";
+  updPct = p && p.pct != null ? p.pct : 0;
+  drawUpdate();
+});
+bridge.onUpdateReady(() => {
+  updPhase = "ready";
+  drawUpdate();
+});
 navigator.getBattery?.().then((b) => {
   bat = b;
 });
