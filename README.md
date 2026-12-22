@@ -86,7 +86,7 @@ Everything is configured from the in-island **Settings** tab:
 
 - **Appearance** - language, theme (Black, White, Glass, Auto, Glass Auto), and idle mode (Auto, Notch, Line).
 - **Prayer** - city or "Use my location", calculation method, 10-minute reminders, and chimes for prayer and timer alerts.
-- **Reminders** - water reminder on/off and interval, launch at startup, and quit.
+- **Reminders & system** - water reminder on/off and interval, launch at startup, and quit.
 - Water intervals are 30, 45, 60, or 90 minutes; the Pomodoro focus, short-break, and long-break durations are adjustable from the Timer tab.
 
 Settings are stored locally in the Electron user data folder (`%APPDATA%\snotch`), with most interface state in localStorage and the language in `state.json`. There is no separate configuration file to edit.
