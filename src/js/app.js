@@ -75,6 +75,7 @@ function applyWater() {
   island.classList.toggle("water", Date.now() < waterUntil);
 }
 function flash(msg, icon = "fa-bell", ms = 4000) {
+  markActivity();
   flashMsg = msg;
   flashIcon = icon;
   flashUntil = Date.now() + ms;
@@ -297,6 +298,46 @@ function radioStop() {
   radioTries = 0;
   radioStatus();
 }
+
+/* ---------- OLED pixel shift + idle hiding ---------- */
+function applyShift() {
+  island.style.setProperty("--psx", shiftX + "px");
+  island.style.setProperty("--psy", shiftY + "px");
+}
+function scheduleShift() {
+  clearTimeout(shiftT);
+  if (!pixelShift) {
+    shiftX = 0;
+    shiftY = 0;
+    applyShift();
+    return;
+  }
+  shiftT = setTimeout(
+    () => {
+      const n = nextShift(shiftX, shiftY, shiftDX, shiftDY, PIXEL_SHIFT_LIMIT);
+      shiftX = n.x;
+      shiftY = n.y;
+      shiftDX = n.dx;
+      shiftDY = n.dy;
+      applyShift();
+      scheduleShift();
+    },
+    30000 + Math.random() * 30000,
+  );
+}
+function setIdleHidden(hidden) {
+  idleHidden = hidden;
+  island.classList.toggle("idle-hidden", hidden);
+}
+function markActivity() {
+  if (idleHidden) setIdleHidden(false);
+  clearTimeout(idleT);
+  if (!idleHide) return;
+  idleT = setTimeout(() => setIdleHidden(true), idleAfter * 60000);
+}
+["mousemove", "pointerdown", "keydown", "wheel"].forEach((ev) =>
+  document.addEventListener(ev, markActivity, { passive: true }),
+);
 
 function bar() {
   let ic = "",
@@ -700,6 +741,7 @@ function zone(e) {
   return e.clientX >= r.left - px && e.clientX <= r.right + px && e.clientY <= r.bottom + py;
 }
 function trackHover(x, y) {
+  markActivity();
   const z = zone({ clientX: x, clientY: y });
   if (z && !inside) {
     inside = true;
@@ -1031,6 +1073,9 @@ bridge.tool("awake-get").then((v) => {
 
 applyLook();
 applyLang();
+applyShift();
+scheduleShift();
+markActivity();
 bridge.setLang(lang);
 bridge.clipPaused(clipPaused);
 bridge.onDisplaysChanged((list) => {

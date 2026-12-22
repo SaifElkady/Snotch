@@ -126,7 +126,7 @@ button {
   position: absolute;
   top: 10px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translate3d(var(--psx, 0px), var(--psy, 0px), 0);
   width: 200px;
   height: 28px;
   overflow: hidden;
@@ -137,19 +137,23 @@ button {
     width 0.26s cubic-bezier(0.16, 1, 0.3, 1),
     height 0.26s cubic-bezier(0.16, 1, 0.3, 1),
     border-radius 0.26s ease,
+    opacity 0.25s ease,
     box-shadow 0.3s ease;
+}
+#island.idle-hidden {
+  opacity: 0;
 }
 #island.snap {
   transition: none;
 }
 #island.anchor-left {
   left: 40px;
-  transform: none;
+  transform: translate3d(var(--psx, 0px), var(--psy, 0px), 0);
 }
 #island.anchor-right {
   left: auto;
   right: 40px;
-  transform: none;
+  transform: translate3d(var(--psx, 0px), var(--psy, 0px), 0);
 }
 #water {
   position: absolute;

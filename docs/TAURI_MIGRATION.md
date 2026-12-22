@@ -220,6 +220,29 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 - In-app playback was not manually clicked through in this session (stream reachability and wiring are verified); do the four steps above on a desktop session.
 
+## Phase 7 — OLED pixel shift and idle shrink
+
+### Changed
+
+- **Pixel shift:** when enabled, the island moves 1–3 px every 30–60 s (randomized) inside a ±3 px box; `nextShift` bounces off the bounds. Offsets are applied with `--psx`/`--psy` CSS variables inside the existing island `translate3d(...)` transform, so centering and anchor-left/right positioning keep working. Persisted in the additive `pixelShift` key.
+- **Idle hiding:** after a configurable idle period (default 2 min; steps 1/2/5/10) without pointer, key, wheel, or cursor activity, the island fades out (`#island.idle-hidden`). Any activity or an in-island notification (`flash()`) restores it instantly. Persisted in the additive `idleHide` and `idleAfter` keys.
+- **Settings:** Appearance now has pixel-shift and idle-hide checkboxes and an idle-after cycle button, with EN/AR labels.
+
+### Verification
+
+- `npm run test:renderer` → 12 passed, including a bounds test (12 simulated shifts stay within ±3 px), idle-step validation, and source checks for the transform and timers.
+- `npm run lint` and `npm run format:check` clean.
+
+### Manual test steps
+
+1. Enable pixel shift and watch the island drift by a few pixels every 30–60 s without leaving the notch area.
+2. Enable idle hiding with a 1-minute delay: leave the app untouched for a minute; the island fades. Move the pointer or trigger a reminder; it returns instantly.
+3. Disable both toggles and confirm the island stops moving and stays visible.
+
+### Open items
+
+- Manual idle/restore behavior still needs a desktop check (unit tests cover the bounds and timers).
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
