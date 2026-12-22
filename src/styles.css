@@ -67,7 +67,7 @@ button {
   cursor: pointer;
 }
 .black,
-.auto {
+#island.auto {
   --bg: #000;
   --fg: #f5f5f5;
   --accent: #fff;
