@@ -104,9 +104,9 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 11 — Update on GitHub
 
-- [ ] GitHub Releases `latest.json` updater end-to-end config matches release workflow for v2.0.0.
-- [ ] Required repository secrets and release procedure documented.
-- [ ] Updater artifacts/signature paths verified (local dry check; no publish without approval).
+- [x] GitHub Releases `latest.json` updater end-to-end config matches release workflow for v2.0.0. _(Endpoint/public key in `tauri.conf.json`; `release.yml` builds the signed installer and writes `latest.json` with `platforms.windows-x86_64.signature/url`.)_
+- [x] Required repository secrets and release procedure documented. _(See `docs/RELEASE_CHECKLIST.md` and `docs/CODE_SIGNING.md`.)_
+- [x] Updater artifacts/signature paths verified (local dry check; no publish without approval). _(Signed NSIS build produced `Snotch_2.0.0_x64-setup.exe.sig`; workflow accepts either `.exe.sig` or `.nsis.zip.sig`.)_
 
 ## Cross-cutting constraints
 

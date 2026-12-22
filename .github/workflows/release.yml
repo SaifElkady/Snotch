@@ -66,19 +66,23 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: snotch-windows
+          if-no-files-found: ignore
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.sig
             src-tauri/target/release/bundle/nsis/*.nsis.zip
-            src-tauri/target/release/bundle/nsis/*.nsis.zip.sig
 
       - name: Generate latest.json
         shell: pwsh
         run: |
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $version = $conf.version
-          $zip = Get-ChildItem src-tauri/target/release/bundle/nsis/*.nsis.zip | Select-Object -First 1
-          $sig = (Get-Content "$($zip.FullName).sig" -Raw).Trim()
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$($zip.Name)"
+          # NSIS updater packages are either <installer>.exe.sig or *.nsis.zip.sig
+          # depending on the Tauri version; accept whichever was produced.
+          $upd = Get-ChildItem src-tauri/target/release/bundle/nsis/*.nsis.zip -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $upd) { $upd = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1 }
+          $sig = (Get-Content "$($upd.FullName).sig" -Raw).Trim()
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$($upd.Name)"
           $body = [ordered]@{
             version = $version
             notes = "Snotch $version"
@@ -93,11 +97,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            src-tauri/target/release/bundle/nsis/*.exe \
-            src-tauri/target/release/bundle/nsis/*.nsis.zip \
-            src-tauri/target/release/bundle/nsis/*.nsis.zip.sig \
-            latest.json \
+          shopt -s nullglob
+          files=(src-tauri/target/release/bundle/nsis/*.exe src-tauri/target/release/bundle/nsis/*.sig src-tauri/target/release/bundle/nsis/*.nsis.zip latest.json)
+          gh release create "${GITHUB_REF_NAME}" "${files[@]}" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Snotch ${GITHUB_REF_NAME}" \
             --generate-notes
