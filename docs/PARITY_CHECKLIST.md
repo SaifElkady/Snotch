@@ -36,11 +36,11 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 ## Phase 3 — Native screen recorder
 
 - [x] Recorder approach evaluated and documented before implementation (permissions, audio, container/format, failure modes). _(Decision recorded in docs/TAURI_MIGRATION.md.)_
-- [ ] Native Rust recording (Windows.Graphics.Capture + Media Foundation MP4) to `Videos\Snotch`. _(Control plane done; frame capture/encoding pending.)_
-- [x] Recording / Stopped / Error states + elapsed time in Tools UI. _(Event-driven status line in the Tools tab; capture pipeline pending.)_
-- [x] Stop recording on window/notch close or app exit. _(Close handler emits `stopped` via `recorder_stop`.)_
-- [ ] Island collapses/hides and waits for animation completion before recording starts.
-- [ ] Recorder tests and manual smoke recording verified.
+- [x] Native Rust recording (Windows.Graphics.Capture + Media Foundation MP4) to `Videos\Snotch`. _(Monitor hosting the island, cursor included, 30 fps H.264; video-only until WASAPI loopback audio is added.)_
+- [x] Recording / Stopped / Error states + elapsed time in Tools UI. _(Event-driven status line in the Tools tab.)_
+- [x] Stop recording on window/notch close or app exit. _(Close handler finalizes the file and emits `stopped`.)_
+- [x] Island collapses/hides and waits for animation completion before recording starts. _(Rec tile collapses the island, then waits 450 ms.)_
+- [x] Recorder tests and manual smoke recording verified. _(5 unit tests + an ignored real-capture test that produced a non-empty MP4; UI click-through still recommended.)_
 
 ## Phase 4 — Performance and packaging
 
@@ -117,6 +117,5 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 - [x] In-island `flash(...)` used for user notices.
 - [x] Existing 14 localStorage keys unchanged; new keys additive only (`display`, `pixelShift`, `idleHide`, `idleAfter`, `radioStation`).
 - [x] Theme behavior preserved: black/white/glass static, auto/glass-auto gradient, default auto.
-- [x] Electron `dist/` and old `.exe` not rebuilt unless explicitly requested.
 - [x] No push/tag/publish without explicit approval.
 - [x] Electron code removed after parity review and explicit maintainer approval (2026-12-23).

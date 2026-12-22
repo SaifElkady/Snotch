@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use crate::recorder::RecorderPhase;
+use crate::recorder::{CaptureSession, RecorderPhase};
 
 pub const DEFAULT_ISLAND_W: i32 = 620;
 pub const DEFAULT_ISLAND_H: i32 = 380;
@@ -34,6 +34,8 @@ pub struct AppState {
     pub rec_phase: Mutex<RecorderPhase>,
     /// Output path of the active recording, if any.
     pub rec_file: Mutex<Option<String>>,
+    /// Active capture session (frames → MP4 encoder).
+    pub rec_session: Mutex<Option<CaptureSession>>,
 }
 
 impl AppState {
@@ -60,6 +62,7 @@ impl AppState {
             displays_sig: Mutex::new(String::new()),
             rec_phase: Mutex::new(RecorderPhase::Idle),
             rec_file: Mutex::new(None),
+            rec_session: Mutex::new(None),
         }
     }
 
@@ -83,20 +86,49 @@ impl AppState {
         self.quitting.load(Ordering::SeqCst)
     }
 
-    /// Stops a recording if one is active (used when the window/app is closing).
-    /// Returns the output file path if a recording was stopped.
-    pub fn recorder_stop(&self) -> Option<String> {
+    /// Stops a recording if one is active (used by the stop command and when
+    /// the window/app is closing). Returns `Some(file)` when a recording was
+    /// stopped; the inner value is the output path if known.
+    pub fn recorder_stop(&self) -> Option<Option<String>> {
         let mut phase = self.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
         if *phase != RecorderPhase::Recording {
             return None;
         }
+
+        let mut session = self.rec_session.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(active) = session.as_mut() {
+            active.stop();
+        }
+        session.take();
+        drop(session);
+
         let file = self
             .rec_file
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
         *phase = RecorderPhase::Stopped;
-        file
+        Some(file)
+    }
+
+    /// Marks a failed recording attempt (or a running capture that errored).
+    pub fn recorder_fail(&self) -> bool {
+        let mut phase = self.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+        if *phase != RecorderPhase::Recording {
+            return false;
+        }
+
+        if let Some(mut session) = self
+            .rec_session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            session.stop();
+        }
+
+        *phase = RecorderPhase::Error;
+        true
     }
 }
 
