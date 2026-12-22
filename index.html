@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; img-src 'self' data:"
+    />
+    <link
+      rel="stylesheet"
+      href="node_modules/@fortawesome/fontawesome-free/css/all.min.css"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="island" class="black">
+      <div id="amb"></div>
+      <div id="water"></div>
+      <div id="bar">
+        <span id="bl"></span><span id="bt"></span><span id="br"></span>
+      </div>
+      <div id="panel">
+        <nav id="tabs"></nav>
+        <div id="view"></div>
+      </div>
+      <div id="setting-menu" role="listbox" aria-hidden="true"></div>
+    </div>
+    <script src="js/core.js"></script>
+    <script src="js/views.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

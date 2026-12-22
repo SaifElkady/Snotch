@@ -1,0 +1,40 @@
+{
+  "name": "snotch",
+  "version": "2.0.0",
+  "description": "Snotch - interactive notch-style island for Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.saif.snotch",
+    "productName": "Snotch",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "styles.css",
+      "js",
+      "media.ps1",
+      "stats.ps1",
+      "audio.ps1",
+      "keys.ps1",
+      "fonts",
+      "assets"
+    ],
+    "asarUnpack": [
+      "assets/**"
+    ],
+    "win": {
+      "icon": "assets/icon.ico"
+    }
+  },
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "^6.5.2"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}
