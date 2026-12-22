@@ -261,7 +261,7 @@ function bar() {
     }
   }
   barText = tx;
-  const key = (flashOn ? "f" : "") + ic.length + tx + eq + content;
+  const key = barCacheKey(flashOn, ic, tx, eq, content);
   if (key === barKey) return;
   barKey = key;
   $("#bl").innerHTML = ic;
@@ -486,6 +486,7 @@ function tick() {
     nowM = d.getHours() * 60 + d.getMinutes(),
     ds = dayKey(d),
     now = Date.now();
+  pruneNotified(ds);
   if (f.run) {
     if (f.mode === "sw") f.t += 1;
     else {
