@@ -1,6 +1,20 @@
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use serde::{Deserialize, Serialize};
+use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+use windows_capture::encoder::{
+    AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder,
+};
+use windows_capture::frame::Frame;
+use windows_capture::graphics_capture_api::InternalCaptureControl;
+use windows_capture::monitor::Monitor;
+use windows_capture::settings::{
+    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
+    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
+};
 
 pub const RECORDINGS_DIR: &str = "Videos\\Snotch";
 
@@ -58,14 +72,149 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { (mp + 3) as u32 } else { (mp - 9) as u32 };
+    let m = if mp < 10 {
+        (mp + 3) as u32
+    } else {
+        (mp - 9) as u32
+    };
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 /// Recording output path: `Videos\Snotch\Snotch-YYYYMMDD-HHMMSS.mp4`.
 pub fn recording_file_name(day: SystemTime) -> PathBuf {
+    recording_file_name_in(Path::new(RECORDINGS_DIR), day)
+}
+
+/// Recording output path inside `dir`: `dir\Snotch-YYYYMMDD-HHMMSS.mp4`.
+pub fn recording_file_name_in(dir: &Path, day: SystemTime) -> PathBuf {
     let stamp = stamp_from_day(day);
-    Path::new(RECORDINGS_DIR).join(format!("Snotch-{}.mp4", stamp))
+    dir.join(format!("Snotch-{}.mp4", stamp))
+}
+
+/// Error type produced by the capture handler.
+pub type CaptureError = Box<dyn std::error::Error + Send + Sync>;
+
+/// Values handed from the capture settings to the handler.
+struct CaptureFlags {
+    stop: Arc<AtomicBool>,
+    width: u32,
+    height: u32,
+    path: PathBuf,
+}
+
+/// Graphics Capture handler that forwards frames to the MP4/H.264 encoder.
+struct SnotchCapture {
+    encoder: Option<VideoEncoder>,
+    flags: CaptureFlags,
+}
+
+impl SnotchCapture {
+    /// Finalizes the encoder (idempotent).
+    fn finish(&mut self) -> Result<(), CaptureError> {
+        if let Some(encoder) = self.encoder.take() {
+            encoder.finish()?;
+        }
+        Ok(())
+    }
+}
+
+impl GraphicsCaptureApiHandler for SnotchCapture {
+    type Flags = CaptureFlags;
+    type Error = CaptureError;
+
+    fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
+        let encoder = VideoEncoder::new(
+            VideoSettingsBuilder::new(ctx.flags.width, ctx.flags.height)
+                .frame_rate(30)
+                .bitrate(8_000_000),
+            // Loopback audio is not wired yet; the encoder writes video only.
+            AudioSettingsBuilder::default().disabled(true),
+            ContainerSettingsBuilder::default(),
+            &ctx.flags.path,
+        )?;
+        Ok(Self {
+            encoder: Some(encoder),
+            flags: ctx.flags,
+        })
+    }
+
+    fn on_frame_arrived(
+        &mut self,
+        frame: &mut Frame<'_>,
+        capture_control: InternalCaptureControl,
+    ) -> Result<(), Self::Error> {
+        if let Some(encoder) = self.encoder.as_mut() {
+            encoder.send_frame(frame)?;
+        }
+
+        // The stop flag is checked per frame; `CaptureSession::stop` also
+        // finalizes the encoder directly so a static screen cannot hang it.
+        if self.flags.stop.load(Ordering::SeqCst) {
+            self.finish()?;
+            capture_control.stop();
+        }
+
+        Ok(())
+    }
+}
+
+/// A running screen-capture session writing an MP4 file.
+pub struct CaptureSession {
+    control: Option<CaptureControl<SnotchCapture, CaptureError>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl CaptureSession {
+    /// Starts capturing `monitor` into `path` (30 fps, H.264/MP4, cursor included).
+    pub fn start(path: &Path, monitor: Monitor) -> Result<Self, String> {
+        let width = monitor.width().map_err(|e| e.to_string())?;
+        let height = monitor.height().map_err(|e| e.to_string())?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let settings = Settings::new(
+            monitor,
+            CursorCaptureSettings::WithCursor,
+            DrawBorderSettings::WithoutBorder,
+            SecondaryWindowSettings::Default,
+            MinimumUpdateIntervalSettings::Custom(Duration::from_millis(33)),
+            DirtyRegionSettings::Default,
+            ColorFormat::Bgra8,
+            CaptureFlags {
+                stop: Arc::clone(&stop),
+                width,
+                height,
+                path: path.to_path_buf(),
+            },
+        );
+
+        let control = SnotchCapture::start_free_threaded(settings).map_err(|e| e.to_string())?;
+        Ok(Self {
+            control: Some(control),
+            stop,
+        })
+    }
+
+    /// Stops capture and finalizes the MP4 file. Returns true when the capture
+    /// thread joined cleanly.
+    pub fn stop(&mut self) -> bool {
+        self.stop.store(true, Ordering::SeqCst);
+        let Some(control) = self.control.take() else {
+            return false;
+        };
+
+        // Finalize the encoder before halting the message loop: with no new
+        // frames the handler would never get another chance to run.
+        {
+            let callback = control.callback();
+            let mut handler = callback.lock();
+            let _ = handler.finish();
+        }
+
+        control.stop().is_ok()
+    }
 }
 
 /// Event payload emitted to the renderer for recorder lifecycle changes.
@@ -73,24 +222,16 @@ pub fn recording_file_name(day: SystemTime) -> PathBuf {
 #[serde(tag = "phase", rename_all = "lowercase")]
 pub enum RecorderEvent {
     /// Emitted when a recording starts (or continues); `elapsed_ms` is 0 at start.
-    Recording {
-        elapsed_ms: u64,
-    },
+    Recording { elapsed_ms: u64 },
     /// Emitted when a recording is stopped; carries the output file path if known.
-    Stopped {
-        file: Option<String>,
-    },
+    Stopped { file: Option<String> },
     /// Emitted when the recorder failed.
-    Error {
-        message: String,
-    },
+    Error { message: String },
 }
 
 impl RecorderEvent {
     pub fn recording() -> Self {
-        Self::Recording {
-            elapsed_ms: 0,
-        }
+        Self::Recording { elapsed_ms: 0 }
     }
 
     pub fn stopped(file: Option<String>) -> Self {
@@ -132,7 +273,10 @@ mod tests {
         // 2026-12-23 14:30:45 UTC
         let ts = day(1_798_036_245);
         let path = recording_file_name(ts);
-        assert_eq!(path, PathBuf::from("Videos\\Snotch\\Snotch-20261223-143045.mp4"));
+        assert_eq!(
+            path,
+            PathBuf::from("Videos\\Snotch\\Snotch-20261223-143045.mp4")
+        );
     }
 
     #[test]
@@ -140,6 +284,29 @@ mod tests {
         let path = recording_file_name(day(0));
         assert!(path.starts_with(Path::new(RECORDINGS_DIR)));
         assert!(path.extension().is_some_and(|e| e == "mp4"));
+    }
+
+    #[test]
+    fn recording_file_name_uses_given_directory() {
+        let dir = Path::new("D:\\Clips");
+        assert_eq!(
+            recording_file_name_in(dir, day(1_798_036_245)),
+            dir.join("Snotch-20261223-143045.mp4")
+        );
+    }
+
+    #[test]
+    #[ignore = "requires an interactive Windows desktop"]
+    fn captures_a_short_video() {
+        let path = std::env::temp_dir().join("snotch-capture-smoke.mp4");
+        let _ = std::fs::remove_file(&path);
+        let monitor = Monitor::primary().expect("primary monitor");
+        let mut session = CaptureSession::start(&path, monitor).expect("start capture");
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(session.stop(), "capture thread stopped cleanly");
+        let len = std::fs::metadata(&path).expect("output file").len();
+        assert!(len > 0, "output file is not empty");
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

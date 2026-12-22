@@ -1,19 +1,19 @@
 # Snotch Tauri Migration Notes
 
-Electron is being replaced with Tauri 2.x in phases while the Electron build stays runnable until parity is complete and removal is approved. This file records architecture decisions, per-phase reports, verification evidence, and open items.
+Electron was replaced with Tauri 2.x in phases. Electron removal was explicitly approved by the maintainer on 2026-12-23. This file records architecture decisions, per-phase reports, verification evidence, and open items.
 
 ## Architecture
 
-- **Shared renderer:** `src/index.html`, `src/styles.css`, `src/js/`, `src/fonts/`, `src/assets/`, and vendored Font Awesome under `src/vendor/fontawesome/`. Electron loads the same files via `main.js`; Tauri serves them as `frontendDist`.
-- **Bridge:** `src/js/bridge.js` detects `window.__TAURI__` (enabled via `withGlobalTauri`) and maps the old `window.api` surface to typed `invoke()` calls and Tauri events. When not running under Tauri it proxies the legacy Electron preload bridge; this is the only module that reads `window.api`.
+- **Renderer:** `src/index.html`, `src/styles.css`, `src/js/`, `src/fonts/`, `src/assets/`, and vendored Font Awesome under `src/vendor/fontawesome/`; Tauri serves them as `frontendDist`.
+- **Bridge:** `src/js/bridge.js` detects `window.__TAURI__` (enabled via `withGlobalTauri`) and exposes typed `invoke()` calls and Tauri event subscriptions. It is Tauri-only after Electron removal.
 - **Native backend:** `src-tauri/` (Rust 2021) owns window management, monitor/DPI positioning, GSMTC media, foreground/fullscreen detection, `SendInput` media/volume keys, Core Audio volume reads, system stats, clipboard filtering, location lookup, tray, tools, and state persistence. No PowerShell, `Add-Type`, or `keybd_event` is used.
 - **Capabilities:** `src-tauri/capabilities/default.json` grants only `core:default` to the `main` window. Plugins used from Rust (`clipboard-manager`, `autostart`, `notification`, `updater`, `single-instance`) are not exposed to the webview beyond Rust commands.
 - **CSP:** local-only by default (`default-src 'self'`; inline styles allowed for existing dynamic CSS; images limited to `self`/`data:`; `connect-src` limited to Tauri IPC). Phase 6 adds only the verified Quran radio stream origin to `media-src`.
 
 ## Decisions and rulings
 
-- **Identifier/product name:** `com.saif.snotch` / `Snotch`; first Tauri release version `2.0.0`. Existing Electron `dist/` artifacts are left untouched unless requested.
-- **Fresh Tauri profile:** localStorage is not imported automatically from Electron; users keep the old Electron settings if still running, and Tauri starts fresh with the same default values.
+- **Identifier/product name:** `com.saif.snotch` / `Snotch`; first Tauri release version `2.0.0`.
+- **Fresh Tauri profile:** localStorage is not imported automatically from the old Electron profile; Tauri starts fresh with the same default values.
 - **Monitor picker:** Primary is the default; users may pick a specific display in Settings. Rendered via the existing display i18n keys already present in `core.js`. The new additive localStorage key is `display`.
 - **Location lookup:** button-only ("Use my location") to match the documented privacy promise; automatic IP lookup on startup/day-change was removed.
 - **Tauri hover tracking:** Tauri's `set_ignore_cursor_events(true)` does not forward mouse-move events like Electron's `{forward:true}`. The Rust backend therefore polls the cursor at 50 ms while the window is visible and not hidden by fullscreen detection, emitting logical window-relative `cursor-position` events; the renderer's existing hit-testing still drives click-through state. Cost if wrong: slightly more IPC than Electron while visible; measured in Phase 4.
@@ -109,30 +109,32 @@ Electron is being replaced with Tauri 2.x in phases while the Electron build sta
 - **Recorder control plane (`src-tauri/src/recorder.rs`):** pure, unit-tested logic for the output file name, the `RecorderPhase` lifecycle (`idle`/`recording`/`stopped`/`error`), and `RecorderEvent` payloads (`recording` with `elapsed_ms`, `stopped` with optional `file`, `error` with `message`).
 - **Commands/events:** `rec_start`, `rec_stop`, `rec_fail` Tauri commands; backend emits `recording`, `stopped`, and `error` events to the renderer. `AppState` tracks the phase and the active recording file.
 - **Stop on close/exit:** the window `CloseRequested` handler calls `AppState::recorder_stop()` and emits `stopped`.
-- **Bridge/UI:** `src/js/bridge.js` (and `preload.js` for Electron parity) gained `recStart()` / `recStop()` and a generic `onEvent(name, cb)`; the Tools tab record tile now triggers `recStart()` (and toggles to `recStop()` while recording) after the existing 450 ms delay; the Tools tab renders a status line (`#rectatus`) for Recording (with elapsed timer), Stopped (with file), and Error (with message). New EN/AR i18n keys added.
+- **Bridge/UI:** `src/js/bridge.js` gained `recStart()` / `recStop()` and a generic `onEvent(name, cb)`; the Tools tab record tile triggers `recStart()` (and toggles to `recStop()` while recording) after collapsing the island and waiting the existing 450 ms animation delay; the Tools tab renders a status line (`#rectatus`) for Recording (with elapsed timer), Stopped (with file), and Error (with message). New EN/AR i18n keys added.
+- **Capture pipeline (`recorder.rs`):** `CaptureSession` starts `windows-capture` on the monitor that hosts the island window (falling back to the primary monitor), includes the cursor, draws no capture border, caps updates at ~30 fps, and forwards frames to a Media Foundation `VideoEncoder` (H.264 in MP4, 8 Mbps, 30 fps). `CaptureSession::stop()` sets a stop flag, finalizes the encoder through the handler callback (so a static screen cannot hang finalization), then joins the capture thread. The output directory is Tauri's `video_dir()/Snotch` (`Videos\Snotch`).
+- **Electron removal:** the Electron main process, preload, PowerShell helpers, Electron devDependencies, `dist/` build output, and the Electron fallback in `bridge.js` were removed after explicit maintainer approval. The renderer now targets Tauri only.
 
 ### Verification
 
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → **28 passed, 0 failed** (4 new recorder tests: phase parse, file name, event serialization).
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → **29 passed, 0 failed, 1 ignored** (5 recorder tests: phase parse, file names, event serialization; the ignored test performs a real capture).
+- Real capture smoke: `cargo test --lib recorder::tests::captures_a_short_video -- --ignored` → captures the primary monitor for 2 s, stops cleanly, and produces a non-empty MP4.
 - `npm run test:renderer` → 7 passed; `npm run lint` and `npm run format:check` clean.
 - Node vm load smoke: `src/js/bridge.js`, `core.js`, `views.js`, `app.js` all load in order (DOM/localStorage/bridge mocks).
-- Source checks: no remaining `bridge.tool("rec")` trigger; the rec tile uses `bridge.recStart()` / `bridge.recStop()`.
+- Source checks: no remaining `bridge.tool("rec")` trigger; the rec tile uses `bridge.recStart()` / `bridge.recStop()`; no `window.api`/preload references remain in `src/`.
 
 ### Manual test steps
 
-1. Open the Tools tab and click "Screen record": after ~450 ms the backend receives `rec_start`; the status shows `Recording · 0s` and the elapsed counter ticks.
+1. Open the Tools tab and click "Screen record": the island collapses, and after ~450 ms the backend receives `rec_start`; the status shows `Recording · 0s` and the elapsed counter ticks.
 2. Click the record tile again while recording: `rec_stop` runs and the status shows `Stopped · <file>` (file under `Videos\Snotch\`).
-3. Start a recording and close the app window: the close handler emits `stopped`.
+3. Start a recording and close the app window: the close handler finalizes the file and emits `stopped`.
+4. Open the produced MP4 and confirm it plays and contains the screen content.
 
 ### Open items
 
-- Actual frame capture + MP4 encoding via `windows-capture` (monitor capture, frame forwarding to the encoder, encoder finalization) is not implemented yet; the dependency is already added to `src-tauri/Cargo.toml`.
-- System loopback audio (WASAPI) is decided but not wired; video-only fallback only.
-- Island collapse/hide beyond the existing 450 ms delay before recording starts is not implemented.
-- Real recording smoke test not done (requires the Windows capture runtime).
+- System loopback audio (WASAPI) is not wired; recordings are video-only (the planned fallback when loopback is unavailable). The encoder already accepts PCM via `send_frame_with_audio` if this is added later.
+- Manual UI click-through of the recorder tile (start/stop/status/timer) was not automated; the real capture smoke covers the backend pipeline.
 
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
 - SignPath Foundation application or trusted code-signing certificate (Phase 8).
-- Approval before removing Electron code, and before any push/tag/publish.
+- Approval before any push/tag/publish.

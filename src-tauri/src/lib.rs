@@ -175,51 +175,91 @@ fn clip_pause(app: AppHandle, paused: bool) {
     clipboard::reset_last_clip(&app);
 }
 
+/// Monitor hosting the island window (falls back to the primary monitor).
+fn capture_monitor(app: &AppHandle) -> Option<windows_capture::monitor::Monitor> {
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(pos) = win.outer_position() {
+            let point = windows::Win32::Foundation::POINT { x: pos.x, y: pos.y };
+            let monitor = unsafe {
+                windows::Win32::Graphics::Gdi::MonitorFromPoint(
+                    point,
+                    windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTONEAREST,
+                )
+            };
+            return Some(windows_capture::monitor::Monitor::from_raw_hmonitor(
+                monitor.0,
+            ));
+        }
+    }
+    windows_capture::monitor::Monitor::primary().ok()
+}
+
 #[tauri::command]
 fn rec_start(app: AppHandle) -> bool {
     let state = app.state::<AppState>();
-    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-    if *phase == RecorderPhase::Recording || *phase == RecorderPhase::Error {
-        return false;
+    {
+        let phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+        if *phase == RecorderPhase::Recording || *phase == RecorderPhase::Error {
+            return false;
+        }
     }
-    let file = recorder::recording_file_name(std::time::SystemTime::now());
-    *phase = RecorderPhase::Recording;
-    *state
-        .rec_file
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(file.to_string_lossy().to_string());
-    drop(phase);
-    let _ = app.emit("recording", RecorderEvent::recording());
-    true
+
+    let dir = app
+        .path()
+        .video_dir()
+        .map(|v| v.join("Snotch"))
+        .unwrap_or_else(|_| std::path::PathBuf::from(recorder::RECORDINGS_DIR));
+    let file = recorder::recording_file_name_in(&dir, std::time::SystemTime::now());
+    let Some(monitor) = capture_monitor(&app) else {
+        let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+        *phase = RecorderPhase::Error;
+        drop(phase);
+        let _ = app.emit(
+            "error",
+            RecorderEvent::error("No display available for recording"),
+        );
+        return false;
+    };
+
+    match recorder::CaptureSession::start(&file, monitor) {
+        Ok(session) => {
+            let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+            *state.rec_session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
+            *state.rec_file.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(file.to_string_lossy().to_string());
+            *phase = RecorderPhase::Recording;
+            drop(phase);
+            let _ = app.emit("recording", RecorderEvent::recording());
+            true
+        }
+        Err(message) => {
+            let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
+            *phase = RecorderPhase::Error;
+            drop(phase);
+            let _ = app.emit("error", RecorderEvent::error(message));
+            false
+        }
+    }
 }
 
 #[tauri::command]
 fn rec_stop(app: AppHandle) -> bool {
     let state = app.state::<AppState>();
-    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-    if *phase != RecorderPhase::Recording {
-        return false;
+    match state.recorder_stop() {
+        Some(file) => {
+            let _ = app.emit("stopped", RecorderEvent::stopped(file));
+            true
+        }
+        None => false,
     }
-    let file = state
-        .rec_file
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    *phase = RecorderPhase::Stopped;
-    drop(phase);
-    let _ = app.emit("stopped", RecorderEvent::stopped(file));
-    true
 }
 
 #[tauri::command]
 fn rec_fail(app: AppHandle, message: String) -> bool {
     let state = app.state::<AppState>();
-    let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-    if *phase != RecorderPhase::Recording {
+    if !state.recorder_fail() {
         return false;
     }
-    *phase = RecorderPhase::Error;
-    drop(phase);
     let _ = app.emit("error", RecorderEvent::error(message));
     true
 }
@@ -319,8 +359,9 @@ pub fn run() {
             if let WindowEvent::CloseRequested { .. } = event {
                 let app = win.app_handle().clone();
                 let state = app.state::<AppState>();
-                let file = state.recorder_stop();
-                let _ = app.emit("stopped", RecorderEvent::stopped(file));
+                if let Some(file) = state.recorder_stop() {
+                    let _ = app.emit("stopped", RecorderEvent::stopped(file));
+                }
                 state.quitting.store(true, Ordering::SeqCst);
                 app.exit(0);
             }
