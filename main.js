@@ -31,7 +31,7 @@ const TRAY_TEXT = {
   ar: { startup: "التشغيل عند بدء التشغيل", quit: "إغلاق Snotch" },
 };
 const DEFAULT_STATE = { lang: "en" };
-const ICON = path.join(__dirname, "assets", "icon.ico");
+const ICON = path.join(__dirname, "src", "assets", "icon.ico");
 
 let win,
   tray,
@@ -106,8 +106,34 @@ function diskUsage() {
   }
 }
 
+let selectedDisplayId = "primary";
+
+function displayList() {
+  const primary = screen.getPrimaryDisplay();
+  return screen.getAllDisplays().map((d, i) => ({
+    id: String(d.id),
+    name: d.label || "",
+    width: d.bounds.width,
+    height: d.bounds.height,
+    scaleFactor: d.scaleFactor,
+    primary: d.id === primary.id,
+    index: i,
+    label: d.label || `Display ${i + 1}`,
+  }));
+}
+
 function currentDisplay() {
-  return screen.getPrimaryDisplay();
+  if (selectedDisplayId === "primary") return screen.getPrimaryDisplay();
+  return (
+    screen.getAllDisplays().find((d) => String(d.id) === selectedDisplayId) ||
+    screen.getPrimaryDisplay()
+  );
+}
+
+function handleDisplaysChanged() {
+  // Keep the selected display resolved after unplug/reconfigure, then reposition.
+  applyBounds();
+  send("displays-changed", displayList());
 }
 
 function applyBounds() {
@@ -566,7 +592,7 @@ app.whenReady().then(() => {
   });
   win.setAlwaysOnTop(true, "screen-saver");
   win.setIgnoreMouseEvents(true, { forward: true });
-  win.loadFile(path.join(__dirname, "index.html"));
+  win.loadFile(path.join(__dirname, "src", "index.html"));
   win.once("ready-to-show", () => {
     if (!fsHidden) win.showInactive();
   });
@@ -589,9 +615,9 @@ app.whenReady().then(() => {
   tray.setToolTip("Snotch");
   rebuildTray();
 
-  screen.on("display-added", applyBounds);
-  screen.on("display-removed", applyBounds);
-  screen.on("display-metrics-changed", applyBounds);
+  screen.on("display-added", handleDisplaysChanged);
+  screen.on("display-removed", handleDisplaysChanged);
+  screen.on("display-metrics-changed", handleDisplaysChanged);
 });
 
 app.on("before-quit", () => {
@@ -652,16 +678,19 @@ ipcMain.on("volume", (e, dir) => {
 });
 ipcMain.handle("volume-get", () => readVolume());
 ipcMain.handle("detect-location", () => detectLocation());
-ipcMain.handle("displays-get", () => {
-  const primary = screen.getPrimaryDisplay();
-  return screen.getAllDisplays().map((d, i) => ({
-    id: d.id,
-    width: d.bounds.width,
-    height: d.bounds.height,
-    primary: d.id === primary.id,
-    index: i,
-    label: d.label || "",
-  }));
+ipcMain.handle("displays-get", () => displayList());
+ipcMain.handle("displays-set", (e, id) => {
+  selectedDisplayId = String(id || "primary");
+  if (
+    selectedDisplayId !== "primary" &&
+    !screen.getAllDisplays().some((d) => String(d.id) === selectedDisplayId)
+  ) {
+    selectedDisplayId = "primary";
+  }
+  applyBounds();
+  const list = displayList();
+  send("displays-changed", list);
+  return list;
 });
 ipcMain.handle("tool", (e, name) => {
   switch (name) {

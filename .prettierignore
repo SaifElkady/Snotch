@@ -2,5 +2,8 @@ node_modules
 dist
 out
 package-lock.json
-fonts
-assets
+src/fonts
+src/assets
+src/vendor
+src-tauri
+.superpowers

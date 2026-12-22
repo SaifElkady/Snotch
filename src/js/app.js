@@ -1,4 +1,3 @@
-let autoAttempt = "";
 async function locateUser(manual) {
   if (locBusy) return false;
   locBusy = true;
@@ -42,23 +41,6 @@ async function locateUser(manual) {
   if (manual) flash(t("locationFailed"), "fa-location-crosshairs", 4000);
   return false;
 }
-function maybeAutoLocate() {
-  if (locBusy) return;
-  const today = dayKey();
-  if (PR.auto === undefined) {
-    if (autoAttempt !== today) {
-      autoAttempt = today;
-      locateUser(false);
-    }
-    return;
-  }
-  if (PR.auto && PR.auto.day !== today) {
-    PR.auto.day = today;
-    S("pray", PR);
-    locateUser(false);
-  }
-}
-
 function applyLook() {
   island.classList.remove(...LOOKS);
   island.classList.add(look);
@@ -619,8 +601,6 @@ function tick() {
     S("water", water);
     flashWater();
   }
-  maybeAutoLocate();
-
   const a = tasks.find((x) => !x.done && isNow(x)),
     id = a ? a.id : null;
   if (id !== activeId) {
@@ -843,15 +823,38 @@ applyLook();
 applyLang();
 bridge.setLang(lang);
 bridge.clipPaused(clipPaused);
-bridge.getDisplays().then((list) => {
+bridge.onDisplaysChanged((list) => {
   if (!Array.isArray(list) || !list.length) return;
   displays = list;
   setAvailW();
   lay = "";
   layout();
+  if (tab === "set") {
+    const trigger = view.querySelector('[data-picker="display"]');
+    if (trigger) {
+      trigger.querySelector(".setting-value").textContent = displayLabelText();
+      trigger.setAttribute("aria-label", t("displayLabel", { name: displayLabelText() }));
+    }
+  }
 });
+bridge
+  .getDisplays()
+  .then((list) => {
+    if (Array.isArray(list) && list.length) displays = list;
+    setAvailW();
+    lay = "";
+    layout();
+    return bridge.setDisplay(displayPref);
+  })
+  .then((list) => {
+    if (!Array.isArray(list) || !list.length) return;
+    displays = list;
+    setAvailW();
+    lay = "";
+    layout();
+  })
+  .catch(() => {});
 show("home");
-maybeAutoLocate();
 if (typeof ResizeObserver !== "undefined") {
   const ro = new ResizeObserver(() => {
     panelH = -1;

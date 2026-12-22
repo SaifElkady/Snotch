@@ -15,6 +15,7 @@
   "homepage": "https://github.com/SaifElkady/Snotch#readme",
   "keywords": [
     "electron",
+    "tauri",
     "windows",
     "notch",
     "dynamic-island",
@@ -30,7 +31,10 @@
     "build": "electron-builder --win --publish never",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "build": {
     "appId": "com.saif.snotch",
@@ -38,21 +42,17 @@
     "files": [
       "main.js",
       "preload.js",
-      "index.html",
-      "styles.css",
-      "js/**/*",
+      "src/**/*",
       "media.ps1",
       "stats.ps1",
       "audio.ps1",
-      "keys.ps1",
-      "fonts/**/*",
-      "assets/**/*"
+      "keys.ps1"
     ],
     "asarUnpack": [
-      "assets/**"
+      "src/assets/**"
     ],
     "win": {
-      "icon": "assets/icon.ico",
+      "icon": "src/assets/icon.ico",
       "target": [
         {
           "target": "portable",
@@ -80,14 +80,15 @@
       "shortcutName": "Snotch"
     }
   },
-  "dependencies": {
-    "@fortawesome/fontawesome-free": "^6.5.2"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0",
     "eslint": "^9.39.5",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "@fortawesome/fontawesome-free": "^6.5.2",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1"
   }
 }
