@@ -7,12 +7,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OWNER/snotch.git"
+    "url": "https://github.com/SaifElkady/Snotch.git"
   },
   "bugs": {
-    "url": "https://github.com/OWNER/snotch/issues"
+    "url": "https://github.com/SaifElkady/Snotch/issues"
   },
-  "homepage": "https://github.com/OWNER/snotch#readme",
+  "homepage": "https://github.com/SaifElkady/Snotch#readme",
   "keywords": [
     "electron",
     "windows",

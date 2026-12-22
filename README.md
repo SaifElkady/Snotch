@@ -35,8 +35,8 @@ The app itself needs no Python, no database, and no cloud account.
 ## Install and run from source
 
 ```powershell
-git clone https://github.com/<your-github-username>/snotch.git
-cd snotch
+git clone https://github.com/SaifElkady/Snotch.git
+cd Snotch
 npm install
 npm start
 ```

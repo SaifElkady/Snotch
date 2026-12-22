@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability privately
-    url: https://github.com/OWNER/snotch/security/advisories/new
+    url: https://github.com/SaifElkady/Snotch/security/advisories/new
     about: Please report security issues through GitHub Security Advisories instead of public issues.
