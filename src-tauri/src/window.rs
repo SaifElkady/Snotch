@@ -3,11 +3,11 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
-use windows::Win32::Foundation::POINT;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
-    SW_SHOWNOACTIVATE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 use crate::bounds::{self, DisplayInfo};
@@ -103,19 +103,44 @@ pub fn hide_window(win: &WebviewWindow) {
     }
 }
 
+pub(crate) fn cursor_ex_style(ex: isize, ignore: bool) -> isize {
+    let layered = WS_EX_LAYERED.0 as isize;
+    let transparent = WS_EX_TRANSPARENT.0 as isize;
+    if ignore {
+        ex | layered | transparent
+    } else {
+        (ex | layered) & !transparent
+    }
+}
+
+/// Recomputes the layered window hit-test area for the current window rectangle.
+///
+/// USER32 caches the hit-test bounds of a `WS_EX_LAYERED` window and does not
+/// refresh them on a resize (even with `SWP_FRAMECHANGED`). That leaves
+/// `WindowFromPoint`—and therefore WebView pointer events—clipped to an old
+/// window size, so hovering the enlarged island fires a spurious mouseleave.
+/// Toggling `WS_EX_LAYERED` off and on recomputes the region.
+pub(crate) fn refresh_layered_region(hwnd: HWND) {
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let layered = WS_EX_LAYERED.0 as isize;
+        if ex & layered == 0 {
+            return;
+        }
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !layered);
+        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
+    }
+}
+
 pub fn set_ignore_cursor(win: &WebviewWindow, ignore: bool) {
     let Ok(hwnd) = win.hwnd() else {
         return;
     };
     unsafe {
-        let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let layered = WS_EX_LAYERED.0 as isize;
-        let transparent = WS_EX_TRANSPARENT.0 as isize;
-        if ignore {
-            ex |= layered | transparent;
-        } else {
-            ex = (ex | layered) & !transparent;
-        }
+        let ex = cursor_ex_style(GetWindowLongPtrW(hwnd, GWL_EXSTYLE), ignore);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
         let _ = SetWindowPos(
             hwnd,
@@ -126,6 +151,9 @@ pub fn set_ignore_cursor(win: &WebviewWindow, ignore: bool) {
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
+    }
+    if !ignore {
+        refresh_layered_region(hwnd);
     }
 }
 
@@ -161,8 +189,26 @@ pub fn apply_bounds(app: &AppHandle) {
     let phys_win_h = ((win_logical_h as f64) * mon.scale).round().max(1.0) as i32;
     let (phys_x, phys_y) = bounds::window_position(mon.phys_x, mon.phys_y, mon.phys_w, phys_win_w);
 
-    let _ = win.set_size(PhysicalSize::new(phys_win_w as u32, phys_win_h as u32));
-    let _ = win.set_position(PhysicalPosition::new(phys_x, phys_y));
+    if let Ok(hwnd) = win.hwnd() {
+        unsafe {
+            // Drive the resize/position synchronously (tao's set_size uses
+            // SWP_ASYNCWINDOWPOS) so the layered hit region can be refreshed
+            // for the exact final rectangle before any pointer event arrives.
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                phys_x,
+                phys_y,
+                phys_win_w,
+                phys_win_h,
+                SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE,
+            );
+        }
+        refresh_layered_region(hwnd);
+    } else {
+        let _ = win.set_size(PhysicalSize::new(phys_win_w as u32, phys_win_h as u32));
+        let _ = win.set_position(PhysicalPosition::new(phys_x, phys_y));
+    }
     *state.cursor_rect.lock().unwrap_or_else(|e| e.into_inner()) = (phys_x, phys_y, mon.scale);
 }
 
@@ -204,10 +250,8 @@ pub fn spawn_cursor_poll(app: AppHandle) {
             if unsafe { GetCursorPos(&mut pt) }.is_err() {
                 continue;
             }
-            let (win_x, win_y, scale) = *state
-                .cursor_rect
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let (win_x, win_y, scale) =
+                *state.cursor_rect.lock().unwrap_or_else(|e| e.into_inner());
             let (x, y) = bounds::cursor_relative(pt.x, pt.y, win_x, win_y, scale);
             let now = std::time::Instant::now();
             let emit = match last {
@@ -276,4 +320,21 @@ pub fn spawn_monitor_watch(app: AppHandle) {
             let _ = app.emit("displays-changed", &infos);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursor_ex_style_keeps_layered_and_toggles_transparent() {
+        let layered = WS_EX_LAYERED.0 as isize;
+        let transparent = WS_EX_TRANSPARENT.0 as isize;
+        let ignored = cursor_ex_style(0, true);
+        assert_ne!(ignored & layered, 0);
+        assert_ne!(ignored & transparent, 0);
+        let interactive = cursor_ex_style(ignored, false);
+        assert_ne!(interactive & layered, 0);
+        assert_eq!(interactive & transparent, 0);
+    }
 }
