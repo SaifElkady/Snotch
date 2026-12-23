@@ -9,6 +9,10 @@ const coreSource = read("src/js/core.js");
 const viewsSource = read("src/js/views.js");
 const appSource = read("src/js/app.js");
 const stylesSource = read("src/styles.css");
+const libSource = read("src-tauri/src/lib.rs");
+const stateSource = read("src-tauri/src/state.rs");
+const traySource = read("src-tauri/src/tray.rs");
+const recorderSource = read("src-tauri/src/recorder.rs");
 
 function makeElement() {
   const el = {
@@ -123,6 +127,16 @@ const evalJson = (ctx, body) =>
 function functionBody(source, name) {
   const start = source.indexOf(`function ${name}(`);
   assert.ok(start >= 0, `function ${name} should exist`);
+  return braceBody(source, start, `function ${name}`);
+}
+
+function rustFnBody(source, name) {
+  const match = new RegExp(`(?:async\\s+)?fn\\s+${name}\\b`).exec(source);
+  assert.ok(match, `fn ${name} should exist`);
+  return braceBody(source, match.index, `fn ${name}`);
+}
+
+function braceBody(source, start, label) {
   const open = source.indexOf("{", start);
   let depth = 0;
   for (let i = open; i < source.length; i++) {
@@ -132,7 +146,7 @@ function functionBody(source, name) {
       if (depth === 0) return source.slice(open + 1, i);
     }
   }
-  assert.fail(`function ${name} should have a closing brace`);
+  assert.fail(`${label} should have a closing brace`);
 }
 
 test("S() tolerates localStorage failures and still saves normally", () => {
@@ -297,14 +311,84 @@ test("updater wiring: bridge commands, settings controls, and progress events", 
   assert.match(appSource, /bridge\.onUpdateReady/);
 });
 
-test("radio reconnect gives up after three attempts and stops cleanly", () => {
+test("updater is two-step: verified download, then restart installs", () => {
+  const rustInstall = rustFnBody(libSource, "update_install");
+  assert.match(rustInstall, /\.download\(/);
+  assert.doesNotMatch(rustInstall, /download_and_install/);
+  assert.match(rustInstall, /pending_update/);
+  assert.match(rustInstall, /emit\("update-ready"/);
+  const restart = rustFnBody(libSource, "restart_app");
+  assert.match(restart, /pending_update/);
+  assert.match(restart, /\.install\(&bytes\)/);
+  assert.match(restart, /app\.restart\(\)/);
+  const draw = functionBody(appSource, "drawUpdate");
+  assert.match(draw, /updPhase === "available"/);
+  assert.match(draw, /updPhase === "ready"/);
+  assert.match(draw, /restartNow/);
+  assert.match(functionBody(appSource, "restartUpdate"), /bridge\.restartApp\(\)/);
+  assert.match(viewsSource, /updPhase === "ready"\) restartUpdate\(\)/);
+  const core = read("src/js/core.js");
+  assert.match(core, /restartNow/);
+  assert.match(core, /updReady: "Update ready\. Restart to install\."/);
+  assert.match(core, /updReady: "التحديث جاهز\. أعد التشغيل للتثبيت\."/);
+});
+
+test("recorder stops on every exit path and can retry after an error", () => {
+  const shutdown = rustFnBody(libSource, "shutdown");
+  assert.match(shutdown, /stop_recording\(app\)/);
+  assert.match(shutdown, /state\.quitting/);
+  assert.match(rustFnBody(libSource, "quit_app"), /shutdown\(&app\)/);
+  assert.match(libSource, /CloseRequested[\s\S]{0,200}shutdown\(&app\)/);
+  assert.match(libSource, /ExitRequested[\s\S]{0,400}stop_recording\(app\)/);
+  assert.match(traySource, /QUIT_ID => crate::shutdown\(app\)/);
+  const start = rustFnBody(libSource, "rec_start");
+  assert.match(start, /phase\.can_start\(\)/);
+  assert.match(start, /capture_preflight\(\)/);
+  assert.match(start, /session\.is_finished\(\)/);
+  assert.match(recorderSource, /GraphicsCaptureApi::is_supported\(\)/);
+  assert.match(recorderSource, /is_cursor_settings_supported/);
+  assert.match(recorderSource, /is_border_settings_supported/);
+  assert.match(recorderSource, /is_minimum_update_interval_supported/);
+  assert.match(recorderSource, /pub fn can_start/);
+  assert.match(stateSource, /pub fn recorder_stop/);
+  assert.match(viewsSource, /setTimeout\(\(\) => \{\s*if \(recPhase === "recording"\)/);
+  assert.match(viewsSource, /\}, 450\);/);
+  assert.match(stylesSource, /transform 0\.26s/);
+});
+
+test("radio reconnect guards duplicate failures and reports only while playing", () => {
   const { ctx } = loadCore();
   const delays = evalJson(ctx, `return [0, 1, 2, 3, 4].map(radioRetryDelay);`);
   assert.deepEqual(delays, [1500, 3000, 4500, 0, 0]);
   assert.match(read("src/index.html"), /<audio id="radio" preload="none">/);
   assert.match(read("src-tauri/tauri.conf.json"), /media-src https:\/\/backup\.qurango\.net/);
   assert.match(appSource, /window\.addEventListener\("pagehide", radioStop\)/);
-  assert.match(appSource, /radioPhase === "playing" \|\| radioPhase === "buffering"/);
+  assert.match(appSource, /window\.addEventListener\("beforeunload", radioStop\)/);
+  assert.match(appSource, /a\.addEventListener\("stalled", radioFail\)/);
+  assert.match(functionBody(appSource, "radioFail"), /if \(radioRetryPending\) return;/);
+  assert.match(functionBody(appSource, "radioStart"), /radioTries = 0/);
+  const bar = functionBody(appSource, "bar");
+  assert.match(bar, /else if \(radioPhase === "playing"\)/);
+  assert.doesNotMatch(bar, /radioPhase === "playing" \|\| radioPhase === "buffering"/);
+});
+
+test("Authenticode signs before updater artifacts and workflows check formatting", () => {
+  const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
+  assert.equal(conf.bundle.windows.signCommand.cmd, "node");
+  assert.deepEqual(conf.bundle.windows.signCommand.args, ["../scripts/sign-windows.mjs", "%1"]);
+  assert.ok(existsSync(new URL("scripts/sign-windows.mjs", root)));
+  const release = read(".github/workflows/release.yml");
+  const build = release.slice(
+    release.indexOf("name: Build Windows bundles"),
+    release.indexOf("name: Verify installer signature"),
+  );
+  assert.match(build, /WINDOWS_CERT_PFX_BASE64/);
+  assert.match(build, /WINDOWS_CERT_PFX_PASSWORD/);
+  assert.doesNotMatch(release, /signtool sign/);
+  assert.match(release, /npm run format:check/);
+  assert.match(release, /cargo fmt --manifest-path src-tauri\/Cargo\.toml --check/);
+  const ci = read(".github/workflows/ci.yml");
+  assert.match(ci, /cargo fmt --manifest-path src-tauri\/Cargo\.toml --check/);
 });
 
 test("pixel shift stays within bounds and idle steps are additive", () => {
