@@ -36,6 +36,8 @@ pub struct AppState {
     pub rec_file: Mutex<Option<String>>,
     /// Active capture session (frames → MP4 encoder).
     pub rec_session: Mutex<Option<CaptureSession>>,
+    /// Verified updater payload waiting for the user to restart and install.
+    pub pending_update: Mutex<Option<Vec<u8>>>,
 }
 
 impl AppState {
@@ -63,6 +65,7 @@ impl AppState {
             rec_phase: Mutex::new(RecorderPhase::Idle),
             rec_file: Mutex::new(None),
             rec_session: Mutex::new(None),
+            pending_update: Mutex::new(None),
         }
     }
 
@@ -162,5 +165,44 @@ mod tests {
         assert_eq!(normalize_lang("en"), "en");
         assert_eq!(normalize_lang("fr"), "en");
         assert_eq!(normalize_lang(""), "en");
+    }
+
+    fn test_state() -> AppState {
+        AppState::new(PathBuf::from("state.json"), "en".to_string())
+    }
+
+    #[test]
+    fn recorder_stop_is_idempotent_and_ignores_error_phase() {
+        let state = test_state();
+        assert!(state.recorder_stop().is_none());
+        *state.rec_phase.lock().unwrap() = RecorderPhase::Error;
+        assert!(state.recorder_stop().is_none());
+        assert_eq!(*state.rec_phase.lock().unwrap(), RecorderPhase::Error);
+    }
+
+    #[test]
+    fn recorder_fail_only_transitions_active_recordings() {
+        let state = test_state();
+        assert!(!state.recorder_fail());
+        *state.rec_phase.lock().unwrap() = RecorderPhase::Recording;
+        assert!(state.recorder_fail());
+        assert_eq!(*state.rec_phase.lock().unwrap(), RecorderPhase::Error);
+        assert!(!state.recorder_fail());
+    }
+
+    #[test]
+    fn recorder_can_start_again_after_error_or_stop() {
+        let state = test_state();
+        for phase in [
+            RecorderPhase::Idle,
+            RecorderPhase::Stopped,
+            RecorderPhase::Error,
+        ] {
+            *state.rec_phase.lock().unwrap() = phase;
+            let current = *state.rec_phase.lock().unwrap();
+            assert!(current.can_start());
+        }
+        *state.rec_phase.lock().unwrap() = RecorderPhase::Recording;
+        assert!(!state.rec_phase.lock().unwrap().can_start());
     }
 }

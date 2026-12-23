@@ -66,11 +66,26 @@ fn copy_text(app: AppHandle, text: String) {
     clipboard::write_clipboard(&app, &text);
 }
 
-#[tauri::command]
-fn quit_app(app: AppHandle) {
+/// Stops an active recording (finalizing its MP4) and emits the stopped event.
+fn stop_recording(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Some(file) = state.recorder_stop() {
+        let _ = app.emit("stopped", RecorderEvent::stopped(file));
+    }
+}
+
+/// Single exit path for the UI, tray, and window close: finalizes any active
+/// recording before the process exits.
+pub(crate) fn shutdown(app: &AppHandle) {
+    stop_recording(app);
     let state = app.state::<AppState>();
     state.quitting.store(true, Ordering::SeqCst);
     app.exit(0);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    shutdown(&app);
 }
 
 #[tauri::command]
@@ -194,14 +209,25 @@ fn capture_monitor(app: &AppHandle) -> Option<windows_capture::monitor::Monitor>
     windows_capture::monitor::Monitor::primary().ok()
 }
 
+fn recorder_error(app: &AppHandle, message: impl Into<String>) -> bool {
+    let state = app.state::<AppState>();
+    *state.rec_phase.lock().unwrap_or_else(|e| e.into_inner()) = RecorderPhase::Error;
+    let _ = app.emit("error", RecorderEvent::error(message));
+    false
+}
+
 #[tauri::command]
 fn rec_start(app: AppHandle) -> bool {
     let state = app.state::<AppState>();
     {
         let phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-        if *phase == RecorderPhase::Recording || *phase == RecorderPhase::Error {
+        if !phase.can_start() {
             return false;
         }
+    }
+
+    if let Err(message) = recorder::capture_preflight() {
+        return recorder_error(&app, message);
     }
 
     let dir = app
@@ -211,14 +237,7 @@ fn rec_start(app: AppHandle) -> bool {
         .unwrap_or_else(|_| std::path::PathBuf::from(recorder::RECORDINGS_DIR));
     let file = recorder::recording_file_name_in(&dir, std::time::SystemTime::now());
     let Some(monitor) = capture_monitor(&app) else {
-        let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-        *phase = RecorderPhase::Error;
-        drop(phase);
-        let _ = app.emit(
-            "error",
-            RecorderEvent::error("No display available for recording"),
-        );
-        return false;
+        return recorder_error(&app, "No display available for recording");
     };
 
     match recorder::CaptureSession::start(&file, monitor) {
@@ -230,15 +249,36 @@ fn rec_start(app: AppHandle) -> bool {
             *phase = RecorderPhase::Recording;
             drop(phase);
             let _ = app.emit("recording", RecorderEvent::recording());
+
+            // Surface encoder/capture-thread failures that happen after start.
+            let watch_app = app.clone();
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_millis(500));
+                let state = watch_app.state::<AppState>();
+                let recording = *state.rec_phase.lock().unwrap_or_else(|e| e.into_inner())
+                    == RecorderPhase::Recording;
+                if !recording {
+                    break;
+                }
+                let finished = state
+                    .rec_session
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_ref()
+                    .is_some_and(|session| session.is_finished());
+                if finished {
+                    if state.recorder_fail() {
+                        let _ = watch_app.emit(
+                            "error",
+                            RecorderEvent::error("Screen capture stopped unexpectedly"),
+                        );
+                    }
+                    break;
+                }
+            });
             true
         }
-        Err(message) => {
-            let mut phase = state.rec_phase.lock().unwrap_or_else(|e| e.into_inner());
-            *phase = RecorderPhase::Error;
-            drop(phase);
-            let _ = app.emit("error", RecorderEvent::error(message));
-            false
-        }
+        Err(message) => recorder_error(&app, message),
     }
 }
 
@@ -293,18 +333,22 @@ async fn update_check(app: AppHandle) -> Result<UpdateStatus, String> {
     })
 }
 
+/// Downloads and verifies an update, then keeps the payload in memory until
+/// the user chooses to restart and install it.
 #[tauri::command]
 async fn update_install(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
-    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
-        return Ok(());
-    };
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "No update available".to_string())?;
 
     let mut downloaded = 0u64;
     let emitter = app.clone();
-    update
-        .download_and_install(
+    let bytes = update
+        .download(
             move |chunk, total| {
                 downloaded += chunk as u64;
                 let _ = emitter.emit(
@@ -316,16 +360,48 @@ async fn update_install(app: AppHandle) -> Result<(), String> {
                     }),
                 );
             },
-            move || {
-                let _ = app.emit("update-ready", ());
-            },
+            || {},
         )
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    let state = app.state::<AppState>();
+    *state
+        .pending_update
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(bytes);
+    let _ = app.emit("update-ready", ());
+    Ok(())
 }
 
+/// Installs the verified update staged by `update_install` and restarts the app.
 #[tauri::command]
-fn restart_app(app: AppHandle) {
+async fn restart_app(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let state = app.state::<AppState>();
+    let bytes = state
+        .pending_update
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .ok_or_else(|| "No update is ready to install".to_string())?;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let result = async {
+        let update = updater
+            .check()
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Update is no longer available".to_string())?;
+        update.install(&bytes).map_err(|e| e.to_string())
+    }
+    .await;
+    if let Err(error) = result {
+        *state
+            .pending_update
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(bytes);
+        return Err(error);
+    }
     app.restart();
 }
 
@@ -437,12 +513,7 @@ pub fn run() {
         .on_window_event(|win, event| {
             if let WindowEvent::CloseRequested { .. } = event {
                 let app = win.app_handle().clone();
-                let state = app.state::<AppState>();
-                if let Some(file) = state.recorder_stop() {
-                    let _ = app.emit("stopped", RecorderEvent::stopped(file));
-                }
-                state.quitting.store(true, Ordering::SeqCst);
-                app.exit(0);
+                shutdown(&app);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -480,6 +551,9 @@ pub fn run() {
             if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.quitting.store(true, Ordering::SeqCst);
+                }
+                if app.try_state::<AppState>().is_some() {
+                    stop_recording(app);
                 }
             }
         });

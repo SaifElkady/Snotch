@@ -62,13 +62,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 }
                 rebuild_tray(app);
             }
-            QUIT_ID => {
-                let state = app.state::<AppState>();
-                state
-                    .quitting
-                    .store(true, std::sync::atomic::Ordering::SeqCst);
-                app.exit(0);
-            }
+            QUIT_ID => crate::shutdown(app),
             _ => {}
         });
     if let Some(icon) = app.default_window_icon().cloned() {

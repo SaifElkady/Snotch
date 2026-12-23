@@ -9,7 +9,7 @@ use windows_capture::encoder::{
     AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder,
 };
 use windows_capture::frame::Frame;
-use windows_capture::graphics_capture_api::InternalCaptureControl;
+use windows_capture::graphics_capture_api::{GraphicsCaptureApi, InternalCaptureControl};
 use windows_capture::monitor::Monitor;
 use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
@@ -38,6 +38,22 @@ impl RecorderPhase {
             "error" => Some(Self::Error),
             _ => None,
         }
+    }
+
+    /// Whether a new capture may start from this phase. A previous error or
+    /// completed recording can be retried without restarting the app.
+    pub fn can_start(self) -> bool {
+        self != Self::Recording
+    }
+}
+
+/// Checks that Windows Graphics Capture is available before creating a
+/// recording, returning a user-facing message when it is not.
+pub fn capture_preflight() -> Result<(), String> {
+    match GraphicsCaptureApi::is_supported() {
+        Ok(true) => Ok(()),
+        Ok(false) => Err("Screen capture is not supported on this version of Windows".to_string()),
+        Err(error) => Err(format!("Screen capture capability check failed: {error}")),
     }
 }
 
@@ -174,12 +190,30 @@ impl CaptureSession {
         }
 
         let stop = Arc::new(AtomicBool::new(false));
+        // Newer Windows builds support cursor/border/update-interval overrides;
+        // older Windows 10 builds fall back to the system defaults.
+        let cursor = if GraphicsCaptureApi::is_cursor_settings_supported().unwrap_or(false) {
+            CursorCaptureSettings::WithCursor
+        } else {
+            CursorCaptureSettings::Default
+        };
+        let border = if GraphicsCaptureApi::is_border_settings_supported().unwrap_or(false) {
+            DrawBorderSettings::WithoutBorder
+        } else {
+            DrawBorderSettings::Default
+        };
+        let interval =
+            if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) {
+                MinimumUpdateIntervalSettings::Custom(Duration::from_millis(33))
+            } else {
+                MinimumUpdateIntervalSettings::Default
+            };
         let settings = Settings::new(
             monitor,
-            CursorCaptureSettings::WithCursor,
-            DrawBorderSettings::WithoutBorder,
+            cursor,
+            border,
             SecondaryWindowSettings::Default,
-            MinimumUpdateIntervalSettings::Custom(Duration::from_millis(33)),
+            interval,
             DirtyRegionSettings::Default,
             ColorFormat::Bgra8,
             CaptureFlags {
@@ -195,6 +229,12 @@ impl CaptureSession {
             control: Some(control),
             stop,
         })
+    }
+
+    /// Whether the capture thread has exited (for example after an encoder
+    /// error) while the session is still considered active.
+    pub fn is_finished(&self) -> bool {
+        self.control.as_ref().is_none_or(|c| c.is_finished())
     }
 
     /// Stops capture and finalizes the MP4 file. Returns true when the capture
@@ -266,6 +306,14 @@ mod tests {
         );
         assert_eq!(RecorderPhase::parse("error"), Some(RecorderPhase::Error));
         assert_eq!(RecorderPhase::parse("bogus"), None);
+    }
+
+    #[test]
+    fn only_recording_blocks_a_new_capture() {
+        assert!(RecorderPhase::Idle.can_start());
+        assert!(RecorderPhase::Stopped.can_start());
+        assert!(RecorderPhase::Error.can_start());
+        assert!(!RecorderPhase::Recording.can_start());
     }
 
     #[test]
