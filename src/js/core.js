@@ -75,7 +75,7 @@ const I18N = {
     updReady: "Update ready. Restart to install.",
     updError: "Update failed",
     quranRadio: "Quran Radio",
-    quranRadioName: "Holy Quran Radio",
+    quranRadioName: "Quran Radio",
     radioStop: "Stop radio",
     radioLive: "Live",
     radioBuffering: "Buffering…",
