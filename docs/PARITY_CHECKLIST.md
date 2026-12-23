@@ -94,7 +94,7 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 - [x] GitHub Actions builds Tauri on `windows-latest` with updater artifacts + `latest.json` and checks formatting. _(CI runs ESLint, Prettier, renderer tests, source check, `cargo fmt --check`, Rust tests, and `cargo build`. The release workflow runs ESLint, Prettier, renderer tests, source check, `cargo fmt --check`, Rust tests, `npm run tauri:build` with updater signing, `latest.json` generation, and release publishing.)_
 - [x] Release workflow publishes on tags `v*.*.*` (documented, not pushed without approval).
 - [x] `.gitignore` excludes `node_modules/`, `target/`, `dist/`.
-- [x] Version bumped consistently to 2.0.0.
+- [x] Version bumped consistently. _(Was 2.0.0 during the migration; released as 1.1.0 because the Tauri rewrite had not been published under 2.0.0.)_
 
 ## Phase 10 — Auto open on startup
 
@@ -104,7 +104,7 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 
 ## Phase 11 — Update on GitHub
 
-- [x] GitHub Releases `latest.json` updater end-to-end config matches release workflow for v2.0.0. _(Endpoint/public key in `tauri.conf.json`; `release.yml` builds the signed installer and writes `latest.json` with `platforms.windows-x86_64.signature/url`.)_
+- [x] GitHub Releases `latest.json` updater end-to-end config matches release workflow for v1.1.0. _(Endpoint/public key in `tauri.conf.json`; `release.yml` builds the signed installer and writes `latest.json` with `platforms.windows-x86_64.signature/url`.)_
 - [x] Required repository secrets and release procedure documented. _(See `docs/RELEASE_CHECKLIST.md` and `docs/CODE_SIGNING.md`.)_
 - [x] Updater artifacts/signature paths verified (local dry check; no publish without approval). _(Signed NSIS build produced `Snotch_2.0.0_x64-setup.exe.sig`; workflow accepts either `.exe.sig` or `.nsis.zip.sig`.)_
 

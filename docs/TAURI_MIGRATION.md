@@ -12,7 +12,7 @@ Electron was replaced with Tauri 2.x in phases. Electron removal was explicitly 
 
 ## Decisions and rulings
 
-- **Identifier/product name:** `com.saif.snotch` / `Snotch`; first Tauri release version `2.0.0`.
+- **Identifier/product name:** `com.saif.snotch` / `Snotch`; the migration tree carried version `2.0.0`, released as `1.1.0` (nothing had been published as 2.0.0).
 - **Fresh Tauri profile:** localStorage is not imported automatically from the old Electron profile; Tauri starts fresh with the same default values.
 - **Monitor picker:** Primary is the default; users may pick a specific display in Settings. Rendered via the existing display i18n keys already present in `core.js`. The new additive localStorage key is `display`.
 - **Location lookup:** button-only ("Use my location") to match the documented privacy promise; automatic IP lookup on startup/day-change was removed.

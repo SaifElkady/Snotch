@@ -60,7 +60,7 @@ SignPath offers free code signing to qualifying open-source projects. The certif
 6. Verify locally with:
 
    ```powershell
-   Get-AuthenticodeSignature .\Snotch_2.0.0_x64-setup.exe | Format-List
+   Get-AuthenticodeSignature .\Snotch_1.1.0_x64-setup.exe | Format-List
    ```
 
 7. Remember the SmartScreen reputation caveat above.
