@@ -747,6 +747,17 @@ function zone(e) {
     e.clientY <= r.bottom + py
   );
 }
+function leaveHover() {
+  inside = false;
+  bridge.ignore(true);
+  clearTimeout(ht);
+  ht = setTimeout(() => {
+    closePicker();
+    hover = false;
+    open();
+    bridge.watchCursor(false);
+  }, 240);
+}
 function trackHover(x, y) {
   markActivity();
   const z = zone({ clientX: x, clientY: y });
@@ -762,15 +773,7 @@ function trackHover(x, y) {
       open();
     }, 90);
   } else if (!z && inside) {
-    inside = false;
-    bridge.ignore(true);
-    clearTimeout(ht);
-    ht = setTimeout(() => {
-      closePicker();
-      hover = false;
-      open();
-      bridge.watchCursor(false);
-    }, 240);
+    leaveHover();
   }
 }
 document.addEventListener("mousemove", (e) => {
@@ -784,13 +787,7 @@ document.addEventListener("mousemove", (e) => {
 });
 bridge.onCursorPosition(({ x, y }) => trackHover(x, y));
 document.addEventListener("mouseleave", () => {
-  clearTimeout(ht);
-  closePicker();
-  inside = false;
-  bridge.ignore(true);
-  bridge.watchCursor(false);
-  hover = false;
-  open();
+  if (inside) leaveHover();
 });
 document.addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest(".tedit")) {

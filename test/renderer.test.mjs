@@ -338,6 +338,24 @@ test("pixel shift stays within bounds and idle steps are additive", () => {
   assert.match(viewsSource, /id="pidle"/);
 });
 
+test("mouseleave uses the shared hover leave delay instead of an immediate close", () => {
+  const leave = functionBody(appSource, "leaveHover");
+  assert.match(leave, /inside = false/);
+  assert.match(leave, /bridge\.ignore\(true\)/);
+  assert.match(leave, /ht = setTimeout\(/);
+  assert.match(leave, /\b240\b/);
+  assert.match(
+    functionBody(appSource, "trackHover"),
+    /else if \(!z && inside\) \{\s*leaveHover\(\);\s*\}/,
+  );
+  const handler = appSource.match(
+    /document\.addEventListener\("mouseleave",\s*\(\)\s*=>\s*\{([\s\S]*?)\n\}\);/,
+  );
+  assert.ok(handler, "mouseleave handler should exist");
+  assert.match(handler[1], /if \(inside\) leaveHover\(\)/);
+  assert.doesNotMatch(handler[1], /hover = false|closePicker\(\)|open\(\)/);
+});
+
 test("Font Awesome subset covers every icon class referenced by the app", () => {
   const subset = read("src/vendor/fontawesome/css/subset.min.css");
   const sources = [read("src/index.html"), coreSource, viewsSource, appSource, stylesSource];
