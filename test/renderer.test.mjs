@@ -292,7 +292,8 @@ test("@keyframes spin is present, balanced, and referenced by .locbtn.busy", () 
 
 test("performance caps: 24-point histories, 112 px art, 16 px gradient sampling", () => {
   assert.match(appSource, /a\.length > 24\) a\.shift\(\)/);
-  assert.match(appSource, /setTimeout\(mediaFrame, 500\)/);
+  assert.match(appSource, /setTimeout\(mediaFrame, 1000\)/);
+  assert.match(appSource, /setInterval\(tick, 2000\)/);
   assert.match(coreSource, /const n = 16,/);
   assert.match(coreSource, /112 \/ Math\.max\(i\.width, i\.height, 1\)/);
 });

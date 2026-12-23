@@ -2,6 +2,12 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+};
+use windows::core::Interface;
+
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -95,7 +101,26 @@ pub fn show_inactive(win: &WebviewWindow) {
     }
 }
 
+/// Asks WebView2 to trim its memory while the island is idle. Scripts and timers
+/// keep running. Ignored on WebView2 runtimes without `ICoreWebView2_19`.
+fn set_low_memory(win: &WebviewWindow, low: bool) {
+    let _ = win.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(core) = core.cast::<ICoreWebView2_19>() {
+            let level = if low {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            };
+            let _ = core.SetMemoryUsageTargetLevel(level);
+        }
+    });
+}
+
 pub fn hide_window(win: &WebviewWindow) {
+    set_low_memory(win, true);
     if let Ok(hwnd) = win.hwnd() {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
@@ -136,6 +161,8 @@ pub(crate) fn refresh_layered_region(hwnd: HWND) {
 }
 
 pub fn set_ignore_cursor(win: &WebviewWindow, ignore: bool) {
+    // Click-through means the pointer is off the island.
+    set_low_memory(win, ignore);
     let Ok(hwnd) = win.hwnd() else {
         return;
     };

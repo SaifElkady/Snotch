@@ -503,7 +503,7 @@ function mediaFrame() {
   }
   /* poll at frame rate only while the progress bar is visible; idle cheaply otherwise */
   if (active) requestAnimationFrame(mediaFrame);
-  else setTimeout(mediaFrame, 500);
+  else setTimeout(mediaFrame, 1000);
 }
 
 function upd() {
@@ -1162,5 +1162,5 @@ if (document.fonts?.ready)
     panelH = -1;
     layout();
   });
-setInterval(tick, 1000);
+setInterval(tick, 2000);
 requestAnimationFrame(mediaFrame);
