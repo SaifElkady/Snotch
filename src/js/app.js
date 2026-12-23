@@ -732,13 +732,20 @@ function tick() {
   upd();
 }
 
-/* hover zone: a thin line is hard to hit, so the hot area is padded around whatever shape is showing */
+/* hover zone: a thin line is hard to hit, so the hot area is padded around whatever shape is showing.
+   While open, the padding matches the native window envelope so grazing the edge does not close it. */
 function zone(e) {
   const r = island.getBoundingClientRect(),
     ln = island.classList.contains("line"),
-    px = ln ? 34 : 6,
-    py = ln ? 12 : 6;
-  return e.clientX >= r.left - px && e.clientX <= r.right + px && e.clientY <= r.bottom + py;
+    op = island.classList.contains("open"),
+    px = ln ? 34 : op ? 40 : 6,
+    py = ln ? 12 : op ? 30 : 6;
+  return (
+    e.clientX >= r.left - px &&
+    e.clientX <= r.right + px &&
+    e.clientY >= r.top - py &&
+    e.clientY <= r.bottom + py
+  );
 }
 function trackHover(x, y) {
   markActivity();
@@ -763,7 +770,7 @@ function trackHover(x, y) {
       hover = false;
       open();
       bridge.watchCursor(false);
-    }, 80);
+    }, 240);
   }
 }
 document.addEventListener("mousemove", (e) => {

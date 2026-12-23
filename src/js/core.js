@@ -81,7 +81,6 @@ const I18N = {
     idleHide: "Hide when idle",
     idleAfter: "Idle after",
     minutesN: "{n} min",
-    about: "About",
     author: "Saif Elkady",
     keepAwake: "Keep awake",
     lockPc: "Lock PC",
@@ -182,7 +181,6 @@ const I18N = {
     idleHide: "الإخفاء عند الخمول",
     idleAfter: "الخمول بعد",
     minutesN: "{n} د",
-    about: "حول",
     author: "سيف القاضي",
     keepAwake: "إبقاء الجهاز مستيقظًا",
     lockPc: "قفل الجهاز",
@@ -939,7 +937,7 @@ const OW = {
   clip: () => 680,
   tools: () => 480,
   mon: () => 840,
-  set: () => 900,
+  set: () => 1200,
 };
 const APPS = [
   [/spotify/i, "Spotify", "fa-brands fa-spotify"],
