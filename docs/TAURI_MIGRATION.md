@@ -268,7 +268,7 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 ### Changed
 
-- **README:** installation section rewritten for the NSIS installer, About section added (Saif Elkady → `https://saifelkafy.pages.dev`, GitHub repo), and the Tauri requirements/commands were already updated in earlier phases.
+- **README:** installation section rewritten for the NSIS installer, About section added (Saif Elkady → `https://saifelkady.pages.dev`, GitHub repo), and the Tauri requirements/commands were already updated in earlier phases.
 - **Settings About card:** shows the app version and opens the author site or the GitHub repository through a new allow-listed `open_url` command (`ShellExecuteW`; only the two app URLs are accepted).
 - **CHANGELOG:** `2.0.0` entry summarizing the Tauri rewrite, recorder, updater, radio, OLED settings, performance work, and Electron removal.
 - **Version:** bumped to `2.0.0` in `package.json`/`package-lock.json` (already `2.0.0` in `src-tauri/Cargo.toml` and `tauri.conf.json`).

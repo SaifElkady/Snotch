@@ -173,7 +173,7 @@ By default Snotch positions itself at the top center of the primary display; cho
 
 ## About
 
-Built by [Saif Elkady](https://saifelkafy.pages.dev). The source code lives at [github.com/SaifElkady/Snotch](https://github.com/SaifElkady/Snotch).
+Built by [Saif Elkady](https://saifelkady.pages.dev). The source code lives at [github.com/SaifElkady/Snotch](https://github.com/SaifElkady/Snotch).
 
 ## Contributing
 

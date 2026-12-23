@@ -132,7 +132,7 @@ const V = {
       <div class="shead"><i class="fa-solid fa-cloud-arrow-down"></i> ${t("updates")}</div>
       <div class="setfield"><span id="updver">${t("versionLabel", { v: "…" })}</span><div class="setrow"><button class="btn fx" id="updchk"><i class="fa-solid fa-rotate"></i> ${t("checkUpdates")}</button><button class="btn fx" id="updgo" hidden><i class="fa-solid fa-download"></i> ${t("installUpdate")}</button></div></div>
       <div class="sub" id="updstatus"></div>
-      <div class="setrow aboutlinks"><button class="btn fx" data-url="https://saifelkafy.pages.dev">${t("author")}</button><button class="btn fx" data-url="https://github.com/SaifElkady/Snotch"><i class="fa-brands fa-github"></i> GitHub</button></div>
+      <div class="setrow aboutlinks"><button class="btn fx" data-url="https://saifelkady.pages.dev">${t("author")}</button><button class="btn fx" data-url="https://github.com/SaifElkady/Snotch"><i class="fa-brands fa-github"></i> GitHub</button></div>
     </section></div>`,
 };
 

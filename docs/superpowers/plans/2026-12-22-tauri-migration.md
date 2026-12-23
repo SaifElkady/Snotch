@@ -121,7 +121,7 @@ Tests:
 
 ## Task 9: Phase 9 ? — Portfolio-ready repository
 
-- Update README (Tauri stack, screenshots/GIF, Release link, About Saif Elkady + https://saifelkafy.pages.dev), CHANGELOG, CONTRIBUTING, issue/PR templates, THIRD_PARTY_NOTICES.
+- Update README (Tauri stack, screenshots/GIF, Release link, About Saif Elkady + https://saifelkady.pages.dev), CHANGELOG, CONTRIBUTING, issue/PR templates, THIRD_PARTY_NOTICES.
 - Add screenshots/GIF under `docs/` and link from README.
 - Settings About section (app version, author link, repo link).
 - GitHub Actions: CI (windows-latest, lint/format/check, Tauri build); release workflow on `v*.*.*` with updater artifacts + latest.json.

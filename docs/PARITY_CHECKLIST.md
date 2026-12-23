@@ -89,7 +89,7 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 ## Phase 9 — Portfolio-ready repository
 
 - [x] README updated with Tauri stack, screenshots/GIFs, latest Release link, and About section. _(`docs/home.png`, `tasks.png`, `system.png`, `settings.png`, and `docs/demo.gif` are linked from README and were rendered from the real renderer with a mocked Tauri bridge on a desktop-style backdrop; see `docs/README.md`.)_
-- [x] About section names Saif Elkady and links `https://saifelkafy.pages.dev` in Settings and README.
+- [x] About section names Saif Elkady and links `https://saifelkady.pages.dev` in Settings and README.
 - [x] `LICENSE` (MIT), `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING.md`, issue/PR templates, `THIRD_PARTY_NOTICES.md` up to date.
 - [x] GitHub Actions builds Tauri on `windows-latest` with updater artifacts + `latest.json` and checks formatting. _(CI runs ESLint, Prettier, renderer tests, source check, `cargo fmt --check`, Rust tests, and `cargo build`. The release workflow runs ESLint, Prettier, renderer tests, source check, `cargo fmt --check`, Rust tests, `npm run tauri:build` with updater signing, `latest.json` generation, and release publishing.)_
 - [x] Release workflow publishes on tags `v*.*.*` (documented, not pushed without approval).

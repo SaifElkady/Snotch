@@ -409,7 +409,7 @@ async fn restart_app(app: AppHandle) -> Result<(), String> {
 fn open_url(url: String) -> bool {
     // Only the app's own links can be opened from the renderer.
     const ALLOWED: [&str; 2] = [
-        "https://saifelkafy.pages.dev",
+        "https://saifelkady.pages.dev",
         "https://github.com/SaifElkady/Snotch",
     ];
     if !ALLOWED.contains(&url.as_str()) {
