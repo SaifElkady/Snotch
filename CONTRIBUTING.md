@@ -27,13 +27,12 @@ npm run tauri:dev
 ## Project layout
 
 - `src/index.html`, `src/styles.css` - renderer shell and styles.
-- `src/js/core.js`, `src/js/views.js`, `src/js/app.js` - renderer scripts loaded in that order: state and helpers, view templates/drawing, interactions and boot.
-- `src/js/bridge.js` - typed wrapper around Tauri `invoke()` and `listen()`.
-- `src-tauri/` - Rust backend: window/tray setup, native commands (media, stats, clipboard, prayer helper, recorder) and configuration.
-- `src/fonts/`, `src/assets/` - bundled fonts and app icons; licenses are in `src/fonts/` and `THIRD_PARTY_NOTICES.md`.
-- `docs/` - migration notes, parity checklist, and screenshots for the README.
+- `src/js/bridge.js`, `src/js/core.js`, `src/js/views.js`, `src/js/app.js` - renderer scripts loaded in that order: typed Tauri bridge, state/helpers (including offline prayer calculation), view templates/drawing, interactions and boot.
+- `src-tauri/` - Rust backend: window/tray setup, native commands (media, stats, clipboard, input/tools, location, recorder, updater) and configuration.
+- `src/fonts/`, `src/assets/`, `src/vendor/fontawesome/` - bundled fonts, app icons, and the subsetted Font Awesome CSS/fonts; licenses are in `src/fonts/` and `THIRD_PARTY_NOTICES.md`.
+- `docs/` - migration notes, parity checklist, signing/release docs, and screenshots/GIF for the README.
 
-The renderer has no bundler: `src/index.html` loads `src/styles.css`, Font Awesome from `node_modules`, and the three JavaScript files directly. Keep it that way unless a change is discussed first.
+The renderer has no bundler: `src/index.html` loads the subsetted Font Awesome stylesheet from `src/vendor/fontawesome/`, `src/styles.css`, and the four JavaScript files directly. Keep it that way unless a change is discussed first. If you add an icon class, run `npm run subset:fa` to refresh the vendored subset (`test/renderer.test.mjs` fails if an icon is missing).
 
 ## Making changes
 
@@ -46,7 +45,9 @@ The renderer has no bundler: `src/index.html` loads `src/styles.css`, Font Aweso
 npm run lint
 npm run format:check
 npm run test:renderer
-cargo test --manifest-path src-tauri/Cargo.toml
+npm run check:source
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
 `npm run format` rewrites files with Prettier. Review the diff after running it.

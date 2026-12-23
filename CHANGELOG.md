@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Real screenshots and a short demo GIF in `docs/` linked from the README.
+- Formatting checks (`cargo fmt --check` and Prettier) in CI and the release workflow.
+- Authenticode signing inside the Tauri build through `bundle.windows.signCommand` and `scripts/sign-windows.mjs` (no-op without certificate secrets), so the installer is final before the updater `.sig` is generated.
+
+### Changed
+
+- Updates are now a two-step flow: `update_install` downloads and verifies the payload and stages it, then **Restart now** (`restart_app`) re-verifies, installs, and restarts. The Settings card shows explicit **Download update** and **Restart now** actions.
+- The recorder checks Graphics Capture support and capability availability before starting, falls back to default cursor/border/interval settings on older Windows builds, surfaces a capture-thread failure as an Error state, and can start again after Stopped or Error.
+- Recording is finalized through a shared `shutdown` path on Settings quit, tray quit, window close, and `RunEvent` exit events.
+- Release/sign workflow docs now match the in-build signing order; README and CONTRIBUTING describe the current files, scripts, NSIS-only output, and display picker.
+
+### Fixed
+
+- Quran radio ignores duplicate `error`/`stalled`/play failures for the same retry, shows the top-bar indicator only while actually playing, and stops on both `pagehide` and `beforeunload`.
+- Radio retry attempts reset on a fresh user play or when playback resumes.
+
 ## [2.0.0] - 2026-12-23
 
 ### Changed

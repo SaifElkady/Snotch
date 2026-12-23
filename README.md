@@ -2,7 +2,11 @@
 
 <img src="src/assets/icon.png" width="96" height="96" alt="Snotch icon" align="right" />
 
-A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times, clipboard history, shortcuts, and system stats one pointer move away.
+A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times, clipboard history, shortcuts, and system stats one pointer move away. Built with Tauri 2, Rust, and vanilla HTML/CSS/JS.
+
+[Latest release](https://github.com/SaifElkady/Snotch/releases/latest) · [Report an issue](https://github.com/SaifElkady/Snotch/issues) · [Contributing](CONTRIBUTING.md)
+
+![Snotch demo](docs/demo.gif)
 
 ## Features
 
@@ -11,9 +15,9 @@ A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times,
 - **Notes** - a small notes card beside the task list.
 - **Timer** - Pomodoro phases (focus, short break, long break) plus a stopwatch.
 - **Prayer times** - offline calculation with selectable city and calculation method, optional 10-minute reminders, and a chime option. Prayer names are shown in both English and Arabic.
-- **Quran radio** - a live Quran recitation stream in the Pray tab with play/pause, buffering/error states, automatic reconnect, and a top-bar indicator.
+- **Quran radio** - audio-only Quran recitation in the Pray tab with play/pause, Buffering/Playing/Error states, three bounded reconnect attempts plus Retry, and a top-bar indicator while playing.
 - **Clipboard history** - local clipboard list with search, pin, pause, clear, and automatic skipping of sensitive-looking content.
-- **Shortcuts** - screenshot, screen recording, keep awake, lock PC, calculator, and Task Manager.
+- **Shortcuts** - screenshot, native screen recording (saved to `Videos\Snotch`, with Recording/Stopped/Error states and automatic stop on window close or app exit; video-only), keep awake, lock PC, calculator, and Task Manager.
 - **System** - CPU and memory sparklines, network throughput, storage, battery, and top processes.
 - **Themes** - Black, White, Glass, Auto, and Glass Auto. Auto themes use a color-extracted song gradient; static themes stay solid.
 - **Idle modes** - Auto (thin line while an app is focused, notch on the desktop), Notch, and Line.
@@ -24,22 +28,28 @@ A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times,
 
 ## Screenshots
 
-Screenshots and a short GIF are planned under [`docs/`](docs/README.md). Add captures there and link them here once available.
+| Home                         | Tasks                          |
+| ---------------------------- | ------------------------------ |
+| ![Home panel](docs/home.png) | ![Tasks panel](docs/tasks.png) |
+
+| System                           | Settings                             |
+| -------------------------------- | ------------------------------------ |
+| ![System panel](docs/system.png) | ![Settings panel](docs/settings.png) |
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - Node.js 18.18 or newer and npm (for running from source and building the frontend)
-- Rust toolchain (stable, MSVC target) and the Tauri 2 prerequisites
+- Rust 1.95 or newer with the MSVC target and the Tauri 2 prerequisites
 - WebView2 runtime (bundled with Windows 11; installable on Windows 10)
 
 The app itself needs no Python, no database, and no cloud account.
 
 ## Installation
 
-Download the latest installer from the [Releases page](https://github.com/SaifElkady/Snotch/releases/latest) and run `Snotch_<version>_x64-setup.exe`. It installs per user (no admin prompt by default) and can create Desktop and Start Menu shortcuts. Builds are unsigned unless signed, so Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
+Download the latest installer from the [Releases page](https://github.com/SaifElkady/Snotch/releases/latest) and run `Snotch_<version>_x64-setup.exe`. It installs per user (no admin prompt by default) and can create Desktop and Start Menu shortcuts. Release builds are Authenticode-signed when the signing secrets are configured; otherwise Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
 
-Updates are on demand: open **Settings → Updates** and press **Check for updates**.
+Updates are on demand: open **Settings → Updates**, press **Check for updates**, then **Download update**, and once the update is verified press **Restart now** to install it. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) for signing and release details.
 
 ## Install and run from source
 
@@ -52,7 +62,7 @@ npm run tauri:dev
 
 For deterministic installs use `npm ci` when `package-lock.json` is present.
 
-Snotch creates a tray icon and starts near the top center of the primary display. It stays out of the taskbar and task-switcher.
+Snotch creates a tray icon and starts near the top center of the primary display by default; pick another monitor in **Settings → Appearance → Display**. It stays out of the taskbar and task-switcher.
 
 ## Build
 
@@ -60,17 +70,20 @@ Snotch creates a tray icon and starts near the top center of the primary display
 npm run tauri:build
 ```
 
-This compiles the Rust backend and produces Windows bundles under `src-tauri/target/release/bundle/` (NSIS installer and MSI by default).
+This compiles the Rust backend and produces a single NSIS installer under `src-tauri/target/release/bundle/nsis/` (`Snotch_<version>_x64-setup.exe`), plus the updater signature (`*.exe.sig` with the current Tauri CLI). The release workflow builds the same installer, generates `latest.json`, and attaches both to GitHub Releases.
 
 Other useful scripts:
 
 ```powershell
 npm run lint
+npm run format:check
 npm run test:renderer
-cargo test --manifest-path src-tauri/Cargo.toml
+npm run check:source
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
 
-Builds are unsigned unless you configure a code-signing certificate. See Troubleshooting for SmartScreen behavior.
+Builds are unsigned unless you configure `WINDOWS_CERT_PFX_BASE64`/`WINDOWS_CERT_PFX_PASSWORD`; Authenticode signing runs inside the Tauri build via `scripts/sign-windows.mjs` before the updater `.sig` is written. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) and Troubleshooting for SmartScreen behavior.
 
 ## Keyboard and mouse usage
 
@@ -140,7 +153,7 @@ Quit Snotch from Settings or the tray icon, then delete `%APPDATA%\com.saif.snot
 
 ### Antivirus or SmartScreen warning
 
-Release builds are not code-signed unless the maintainer adds a certificate, so Windows SmartScreen or some antivirus tools may warn when you first run the `.exe`. Use **More info → Run anyway** only if you downloaded the file from the official Releases page and trust it. If you prefer to avoid prebuilt binaries, run from source with `npm install` and `npm run tauri:dev`, or build locally with `npm run tauri:build`. Do not disable your antivirus globally.
+Release builds are Authenticode-signed when the maintainer's signing secrets are configured; without a certificate, Windows SmartScreen or some antivirus tools may warn when you first run the `.exe`. Even a new certificate can take time to build SmartScreen reputation. Use **More info → Run anyway** only if you downloaded the file from the official Releases page and trust it. If you prefer to avoid prebuilt binaries, run from source with `npm install` and `npm run tauri:dev`, or build locally with `npm run tauri:build`. Do not disable your antivirus globally. False positives are reported to Microsoft and final installers are scanned on VirusTotal as part of the release checklist.
 
 ### Media artwork is missing
 
@@ -156,7 +169,7 @@ Windows only exposes album artwork through System Media Transport Controls for s
 
 ### The app looks blurry or is in the wrong place
 
-Snotch positions itself on the primary display. Use Windows display scaling settings that match your monitor, restart Snotch after changing display scaling, or report the display configuration in a bug report.
+By default Snotch positions itself at the top center of the primary display; choose another monitor in **Settings → Appearance → Display**. Use Windows display scaling settings that match your monitor, restart Snotch after changing display scaling, or report the display configuration in a bug report.
 
 ## About
 

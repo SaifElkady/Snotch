@@ -169,9 +169,9 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 ### Changed
 
-- **Updater commands (`src-tauri/src/lib.rs`):** `app_version`, `update_check` (returns the current version and the available version, if any), `update_install` (re-checks, downloads and installs, emitting `update-progress` with `{downloaded, total, pct}` and `update-ready`), and `restart_app`. A pure `progress_pct` helper is unit-tested.
+- **Updater commands (`src-tauri/src/lib.rs`):** `app_version`, `update_check` (returns the current version and the available version, if any), `update_install` (re-checks, downloads and verifies the payload with `Update::download`, emits `update-progress` with `{downloaded, total, pct}`, stores the verified bytes in `AppState::pending_update`, and then emits `update-ready`), and `restart_app` (re-checks, verifies and installs the staged bytes via `Update::install`, then restarts). A pure `progress_pct` helper is unit-tested. _Updated in the post-migration audit: the original one-step `download_and_install` flow was replaced because `on_download_finish` fires before signature verification, and the UI now has an explicit **Restart now** step instead of restarting automatically._
 - **Updater config:** `tauri.conf.json` keeps the GitHub `latest.json` endpoint and committed public key, uses NSIS passive install mode, and now sets `createUpdaterArtifacts: true` so builds produce signed updater artifacts.
-- **Settings UI:** a new Updates card shows the app version, a **Check for updates** button, a **Download & install** button (shown only when an update is available), and a status line covering checking / up to date / available / downloading % / ready / error. EN and AR strings added.
+- **Settings UI:** a new Updates card shows the app version, a **Check for updates** button, a **Download update** button (shown when an update is available), a **Restart now** button (shown once the update is verified and ready), and a status line covering checking / up to date / available / downloading % / ready / error. EN and AR strings added.
 
 ### Verification
 
@@ -184,9 +184,10 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 ### Manual test steps
 
 1. Open Settings → Updates; the card shows the current version.
-2. Press **Check for updates**: with no newer release it shows "You're up to date."; with a newer published release it shows "Update vX available." and the install button.
-3. Press **Download & install**: the status shows the download percentage, then the NSIS installer runs and the app restarts.
-4. Disconnect the network and press **Check for updates**: the status shows the error state.
+2. Press **Check for updates**: with no newer release it shows "You're up to date."; with a newer published release it shows "Update vX available." and the **Download update** button.
+3. Press **Download update**: the status shows the download percentage; after the payload is verified the status changes to "Update ready. Restart to install." and the button becomes **Restart now**.
+4. Press **Restart now**: the staged NSIS installer runs and the app restarts.
+5. Disconnect the network and press **Check for updates**: the status shows the error state.
 
 ### Open items
 
@@ -200,8 +201,8 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - **Stream source:** the official mp3quran.net radio API is the source; one verified station (`mix`, `https://backup.qurango.net/radio/mix`, HTTP 200 `audio/mpeg`) is configured in `RADIO_STATIONS` in `core.js`. The selected station id persists in the additive `radioStation` localStorage key.
 - **CSP:** `media-src https://backup.qurango.net` added to both the `index.html` meta CSP and `tauri.conf.json`; no blanket `https:` is allowed.
 - **Player:** a single `<audio id="radio" preload="none">` lives in `index.html` so playback survives tab switches; the Pray tab has play/pause, status text, and a Retry button. Playback is independent from the external media session `M`.
-- **States and reconnect:** buffering / playing / error states, a top-bar `fa-tower-broadcast` indicator while active, three automatic reconnect attempts (1.5 s / 3 s / 4.5 s) and then a manual Retry. `radioRetryDelay` is a pure, unit-tested helper.
-- **Shutdown:** the `pagehide` handler pauses playback and releases the stream.
+- **States and reconnect:** buffering / playing / error states, a top-bar `fa-tower-broadcast` indicator only while `playing`, three automatic reconnect attempts (1.5 s / 3 s / 4.5 s) triggered by `error`, `stalled`, or a rejected `play()`, and then a manual Retry. Duplicate failure events for one attempt are ignored via `radioRetryPending`, and attempts reset on a fresh play or when playback resumes. `radioRetryDelay` is a pure, unit-tested helper.
+- **Shutdown:** `pagehide` and `beforeunload` handlers pause playback and release the stream.
 
 ### Verification
 
@@ -250,7 +251,7 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - **Signing docs (`docs/CODE_SIGNING.md`):** SignPath Foundation application answers and steps, the trusted-certificate alternative, the secrets table, and an honest SmartScreen reputation caveat (a new certificate does not guarantee warning-free downloads).
 - **Release checklist (`docs/RELEASE_CHECKLIST.md`):** pre-tag checks, build commands with updater signing, VirusTotal scan, Microsoft false-positive submission, optional signing, and approval-gated publishing.
 - **Source check (`scripts/check-native.mjs`, `npm run check:source`):** fails if `PowerShell`, `Add-Type`, or the legacy `keybd_event` API reappear in `src-tauri/src` or `src` (word-boundary match so the `KEYBD_EVENT_FLAGS` constant used with `SendInput` is allowed).
-- **Workflows:** `ci.yml` and `release.yml` were rewritten for Tauri (they still referenced the removed Electron `npm run build`): Windows runner, npm lint/format/renderer tests/source check, Rust tests and build; release builds bundles with updater signing env, an optional Authenticode step that no-ops without secrets, artifact upload, and `gh release create`. `sign.yml` is a manual workflow for signing with certificate secrets.
+- **Workflows:** `ci.yml` and `release.yml` were rewritten for Tauri (they still referenced the removed Electron `npm run build`): Windows runner, npm lint/Prettier/renderer tests/source check, `cargo fmt --check`, Rust tests and build; release builds bundles with updater signing env, artifact upload, `latest.json` generation, and `gh release create`. `sign.yml` is a manual workflow for signing with certificate secrets. _Updated in the post-migration audit: Authenticode signing moved inside `npm run tauri:build` through `bundle.windows.signCommand` (`scripts/sign-windows.mjs`), which no-ops without `WINDOWS_CERT_PFX_BASE64`; signing inside the bundle keeps the NSIS installer final before Tauri generates the updater `.sig`, whereas post-build signing would invalidate it. Both workflows verify `Get-AuthenticodeSignature` when a certificate is configured._
 
 ### Verification
 
@@ -271,7 +272,7 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - **Settings About card:** shows the app version and opens the author site or the GitHub repository through a new allow-listed `open_url` command (`ShellExecuteW`; only the two app URLs are accepted).
 - **CHANGELOG:** `2.0.0` entry summarizing the Tauri rewrite, recorder, updater, radio, OLED settings, performance work, and Electron removal.
 - **Version:** bumped to `2.0.0` in `package.json`/`package-lock.json` (already `2.0.0` in `src-tauri/Cargo.toml` and `tauri.conf.json`).
-- **Release workflow:** generates `latest.json` (version, notes, date, updater signature and download URL) from the signed `.nsis.zip` and attaches it to the GitHub release.
+- **Release workflow:** generates `latest.json` (version, notes, date, updater signature and download URL) from the signed updater artifact (`.exe.sig` or `.nsis.zip.sig`, whichever Tauri produced) and attaches it to the GitHub release.
 
 ### Verification
 
@@ -281,7 +282,7 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 
 ### Open items
 
-- Screenshots and a GIF are still placeholders; capture them from a desktop session and link them in the README.
+- Screenshots and a GIF were added in the post-migration audit (`docs/home.png`, `tasks.png`, `system.png`, `settings.png`, `demo.gif`), rendered from the real renderer with a mocked Tauri bridge on a desktop-style backdrop. Native-window recaptures can replace them later.
 - The release workflow cannot be exercised without a tag and repository secrets (no publish without approval).
 
 ## Phase 10 — Auto open on startup
@@ -358,8 +359,34 @@ Toggling `WS_EX_LAYERED` off and on with `SWP_FRAMECHANGED` forces USER32 to rec
 - Open-panel screenshot after the fix confirms the glass/transparent island still renders without a background rectangle.
 - Idle spot check after the fix: 7 processes, 383.9 MB RAM, 8.75% of one core (warmup 8 s, 20 s window).
 
+## Post-migration audit — 2026-12-23
+
+A full audit against the nine requested requirement areas found real gaps in the recorder lifecycle, updater ordering, radio retry edge cases, signing order, CI formatting checks, and several documentation claims. Those were fixed on branch `fix/audit-gaps`; external/manual items remain listed below.
+
+### Changed
+
+- **Recorder (`src-tauri/src/recorder.rs`, `state.rs`, `lib.rs`):** `capture_preflight()` checks `GraphicsCaptureApi::is_supported()` before starting; cursor/border/minimum-interval options are only applied when the corresponding `is_*_supported` probe allows them; `RecorderPhase::can_start()` permits starting from Idle, Stopped, or Error; the spawned capture thread is watched so an unexpected finish surfaces as `error`; `shutdown(app)` stops any active recording on Settings quit, tray quit, window close, and `RunEvent::ExitRequested`/`Exit`; `recorder_stop` is idempotent and an ignored `error` event while stopping is covered by tests.
+- **Updater (`src-tauri/src/lib.rs`, `state.rs`, `src/js/app.js`, `bridge.js`, `views.js`, `core.js`):** `update_install` downloads through `Update::download`, stores verified bytes in `AppState::pending_update`, and emits `update-ready` only after verification returns (avoiding the plugin's `on_download_finish` firing before signature verification). `restart_app` becomes an async `Result`, re-checks the update, calls `Update::install(&bytes)`, and restarts. The Settings card shows **Download update** while available and **Restart now** once ready, with disabled-during-restart and error handling. EN/AR strings updated.
+- **Quran radio (`src/js/app.js`):** a `stalled` listener joins `error` and rejected `play()` in `radioFail()`; `radioRetryPending` coalesces duplicate failures within one attempt; retries reset on `radioStart()` and on `playing`; the top-bar `fa-tower-broadcast` icon renders only while `phase === "playing"`; `beforeunload` joins `pagehide` for teardown.
+- **Signing and CI (`.github/workflows/*`, `src-tauri/tauri.conf.json`, `scripts/sign-windows.mjs`):** Authenticode signing now runs inside `npm run tauri:build` through `bundle.windows.signCommand` (`node ../scripts/sign-windows.mjs %1`), using `WINDOWS_CERT_PFX_BASE64`/`WINDOWS_CERT_PFX_PASSWORD` and `signtool` with SHA-256 and a timestamp URL; without the secret it is a no-op. This keeps the installer bytes final before Tauri writes the updater `.sig`. Post-build signing was removed from `release.yml`/`sign.yml`; both workflows verify `Get-AuthenticodeSignature` when a certificate is configured. `ci.yml` gained `cargo fmt --check`; `release.yml` runs `npm run format:check` and `cargo fmt --check` alongside tests.
+- **Docs and media:** README now includes real screenshots (`docs/home.png`, `tasks.png`, `system.png`, `settings.png`) and `docs/demo.gif`, the NSIS-only build output, the display picker, and the two-step update flow. CONTRIBUTING lists all four renderer scripts, the vendored Font Awesome subset workflow, and the current check commands. `docs/README.md`, `CODE_SIGNING.md`, `RELEASE_CHECKLIST.md`, `CHANGELOG.md`, and `PARITY_CHECKLIST.md` were updated to match. Captures were rendered from the real `src/` renderer with sample data through a mocked Tauri bridge on a desktop-style backdrop (detailed in `docs/README.md`), not from the native window frame.
+
+### Verification
+
+- `npm run lint` → clean.
+- `npm run format:check` → all matched files formatted.
+- `npm run check:source` → passes (no PowerShell/Add-Type/keybd_event in Tauri code; the screenshot harness was a temporary external tool and was not committed).
+- `npm run test:renderer` → **16 passed, 0 failed** (adds updater two-step, recorder exit/retry, radio retry-guard/playing-only, and signing/CI assertions).
+- `cargo fmt --manifest-path src-tauri/Cargo.toml --check` → clean.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → **35 passed, 0 failed, 1 ignored**.
+- Signed NSIS dry run with updater key from `%USERPROFILE%\.tauri\snotch.key` (no publish): `Snotch_2.0.0_x64-setup.exe` (4.27 MiB) + `Snotch_2.0.0_x64-setup.exe.sig` (436 bytes). The `signCommand` ran for the app binary, NSIS plugins, and installer and took the documented no-certificate no-op path; no Authenticode signature was produced because no certificate exists in this environment.
+- Release-build launch smoke: the rebuilt `src-tauri/target/release/snotch.exe` started and stayed alive with its WebView2 children (the first launch attempt hit the single-instance lock of a leftover instance, which was then closed), then was stopped.
+- Quran stream reachability rechecked: `HEAD https://backup.qurango.net/radio/mix` → HTTP 200 `audio/mpeg`.
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.
-- SignPath Foundation application or trusted code-signing certificate (Phase 8).
+- SignPath Foundation application or a trusted code-signing certificate (Phase 8); once available, verify `Get-AuthenticodeSignature` and that the updater `.sig` validates against the final installer.
+- Manual desktop click-throughs still not automated here: recorder Tools tile/status/timer, in-app radio playback and reconnect, idle hide/restore, autostart persistence, window-close radio teardown, and multi-monitor/hot-plug positioning.
+- Published-release end-to-end updater test (needs approval to tag/publish).
 - Approval before any push/tag/publish.
