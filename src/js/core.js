@@ -65,12 +65,13 @@ const I18N = {
     updates: "Updates",
     versionLabel: "Version {v}",
     checkUpdates: "Check for updates",
-    installUpdate: "Download & install",
+    installUpdate: "Download update",
+    restartNow: "Restart now",
     updChecking: "Checking for updates…",
     updLatest: "You're up to date.",
     updAvailable: "Update {v} available.",
     updDownloading: "Downloading… {p}%",
-    updReady: "Update ready. Restarting…",
+    updReady: "Update ready. Restart to install.",
     updError: "Update failed",
     quranRadio: "Quran Radio",
     radioBuffering: "Buffering…",
@@ -165,12 +166,13 @@ const I18N = {
     updates: "التحديثات",
     versionLabel: "الإصدار {v}",
     checkUpdates: "التحقق من التحديثات",
-    installUpdate: "تنزيل وتثبيت",
+    installUpdate: "تنزيل التحديث",
+    restartNow: "إعادة التشغيل الآن",
     updChecking: "جارٍ التحقق من التحديثات…",
     updLatest: "أنت تستخدم أحدث إصدار.",
     updAvailable: "يتوفر تحديث {v}.",
     updDownloading: "جارٍ التنزيل… {p}%",
-    updReady: "التحديث جاهز. جارٍ إعادة التشغيل…",
+    updReady: "التحديث جاهز. أعد التشغيل للتثبيت.",
     updError: "فشل التحديث",
     quranRadio: "إذاعة القرآن",
     radioBuffering: "جارٍ التحميل…",
@@ -560,7 +562,8 @@ let radioStation = L("radioStation", RADIO_STATIONS[0].id);
 if (!RADIO_STATIONS.some((s) => s.id === radioStation)) radioStation = RADIO_STATIONS[0].id;
 let radioPhase = "stopped",
   radioTries = 0,
-  radioT = null;
+  radioT = null,
+  radioRetryPending = false;
 /* Delay before the next automatic reconnect attempt; 0 = give up and show Retry. */
 function radioRetryDelay(tries) {
   return tries < RADIO_MAX_RETRIES ? 1500 * (tries + 1) : 0;

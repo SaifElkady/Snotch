@@ -260,6 +260,9 @@ function radioStart() {
   const a = radioEl();
   if (!a) return;
   clearTimeout(radioT);
+  radioT = null;
+  radioRetryPending = false;
+  radioTries = 0;
   radioPhase = "buffering";
   radioStatus();
   const station = RADIO_STATIONS.find((s) => s.id === radioStation) || RADIO_STATIONS[0];
@@ -269,6 +272,10 @@ function radioStart() {
   a.play().catch(() => radioFail());
 }
 function radioFail() {
+  // A failing play() promise and the element's error/stalled events can fire
+  // together for the same outage; only schedule one retry per attempt.
+  if (radioRetryPending) return;
+  if (radioPhase !== "buffering" && radioPhase !== "playing") return;
   const a = radioEl();
   if (a) a.pause();
   const delay = radioRetryDelay(radioTries);
@@ -280,14 +287,19 @@ function radioFail() {
   }
   radioPhase = "buffering";
   radioStatus();
+  radioRetryPending = true;
   radioT = setTimeout(() => {
-    if (!a) return;
+    radioT = null;
+    radioRetryPending = false;
+    if (!a || radioPhase !== "buffering") return;
     a.load();
     a.play().catch(() => radioFail());
   }, delay);
 }
 function radioStop() {
   clearTimeout(radioT);
+  radioT = null;
+  radioRetryPending = false;
   const a = radioEl();
   if (a) {
     a.pause();
@@ -357,10 +369,10 @@ function bar() {
     tx = M.title;
     eq = true;
     content = true;
-  } else if (radioPhase === "playing" || radioPhase === "buffering") {
+  } else if (radioPhase === "playing") {
     ic = '<i class="fa-solid fa-tower-broadcast"></i>';
     tx = t("quranRadio");
-    eq = radioPhase === "playing";
+    eq = true;
     content = true;
   } else if (np.left <= 15) {
     ic = '<i class="fa-solid fa-mosque"></i>';
@@ -1009,7 +1021,15 @@ function drawUpdate() {
                   ? t("updError") + (updError ? " · " + updError : "")
                   : "";
   }
-  if (go) go.hidden = updPhase !== "available";
+  if (go) {
+    const ready = updPhase === "ready";
+    const show = updPhase === "available" || ready;
+    go.hidden = !show;
+    if (show) {
+      go.innerHTML = `<i class="fa-solid ${ready ? "fa-rotate-right" : "fa-download"}"></i> ${t(ready ? "restartNow" : "installUpdate")}`;
+      go.disabled = false;
+    }
+  }
 }
 function checkUpdates() {
   updPhase = "checking";
@@ -1038,6 +1058,15 @@ function installUpdate() {
     drawUpdate();
   });
 }
+function restartUpdate() {
+  const go = $("#updgo");
+  if (go) go.disabled = true;
+  Promise.resolve(bridge.restartApp()).catch((e) => {
+    updPhase = "error";
+    updError = String(e);
+    drawUpdate();
+  });
+}
 bridge.onUpdateProgress((p) => {
   updPhase = "downloading";
   updPct = p && p.pct != null ? p.pct : 0;
@@ -1052,21 +1081,24 @@ bridge.onUpdateReady(() => {
   const a = $("#radio");
   if (a) {
     a.addEventListener("playing", () => {
+      clearTimeout(radioT);
+      radioT = null;
+      radioRetryPending = false;
       radioPhase = "playing";
       radioTries = 0;
       radioStatus();
     });
     a.addEventListener("waiting", () => {
-      if (radioPhase !== "stopped") {
+      if (radioPhase === "playing" || radioPhase === "buffering") {
         radioPhase = "buffering";
         radioStatus();
       }
     });
-    a.addEventListener("error", () => {
-      if (radioPhase !== "stopped") radioFail();
-    });
+    a.addEventListener("stalled", radioFail);
+    a.addEventListener("error", radioFail);
   }
   window.addEventListener("pagehide", radioStop);
+  window.addEventListener("beforeunload", radioStop);
 }
 navigator.getBattery?.().then((b) => {
   bat = b;

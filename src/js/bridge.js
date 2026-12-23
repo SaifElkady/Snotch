@@ -109,13 +109,14 @@ const bridge = (() => {
       return call("update_check", undefined, { current: "", available: null });
     },
 
-    /** @returns {Promise<void>} */
+    /** Downloads and verifies an update; resolves before installation. @returns {Promise<void>} */
     updateInstall() {
       return call("update_install", undefined, undefined);
     },
 
+    /** Installs the staged update and restarts the app. @returns {Promise<void>} */
     restartApp() {
-      fire("restart_app");
+      return call("restart_app", undefined, undefined);
     },
 
     /** @param {string} url */

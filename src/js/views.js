@@ -614,7 +614,8 @@ const B = {
         return;
       }
       if (b.id === "updgo") {
-        installUpdate();
+        if (updPhase === "ready") restartUpdate();
+        else installUpdate();
         return;
       }
       upd();
