@@ -62,6 +62,11 @@ fn media_key(key: String) {
 }
 
 #[tauri::command]
+fn media_seek(pos: f64) -> bool {
+    media::seek_current_session(pos)
+}
+
+#[tauri::command]
 fn copy_text(app: AppHandle, text: String) {
     clipboard::write_clipboard(&app, &text);
 }
@@ -520,6 +525,7 @@ pub fn run() {
             ignore_mouse,
             watch_cursor,
             media_key,
+            media_seek,
             copy_text,
             quit_app,
             notify,

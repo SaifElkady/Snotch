@@ -236,24 +236,30 @@ function radioEl() {
 function radioStatus() {
   const st = $("#rdstatus"),
     btn = $("#rdb"),
-    retry = $("#rdr");
-  if (st)
-    st.textContent =
-      radioPhase === "buffering"
-        ? t("radioBuffering")
-        : radioPhase === "playing"
-          ? t("radioPlaying")
-          : radioPhase === "error"
-            ? t("radioError")
-            : "";
+    retry = $("#rdr"),
+    card = $("#radiocard");
+  const text = radioStatusText();
+  if (st) st.textContent = text;
+  const homes = $("#homerstatus");
+  if (homes) homes.textContent = text;
+  if (card) {
+    card.classList.toggle("playing", radioPhase === "playing");
+    card.classList.toggle("buffering", radioPhase === "buffering");
+    card.classList.toggle("error", radioPhase === "error");
+  }
+  const pp = radioActive() ? "fa-pause" : "fa-play";
   if (btn) {
     const i = btn.querySelector("i");
-    if (i)
-      i.className =
-        "fa-solid " +
-        (radioPhase === "playing" || radioPhase === "buffering" ? "fa-pause" : "fa-play");
+    if (i) i.className = "fa-solid " + pp;
   }
+  const rpp = $("#rpp");
+  if (rpp) rpp.className = "fa-solid " + pp;
   if (retry) retry.hidden = radioPhase !== "error";
+  // The Home media card switches between the radio card and the OS media card.
+  if (tab === "home") {
+    const want = radioActive() ? "r" : "m";
+    if (($("#home-radio") ? "r" : "m") !== want) show("home");
+  }
   bar();
 }
 function radioStart() {
@@ -504,6 +510,38 @@ function mediaFrame() {
   /* poll at frame rate only while the progress bar is visible; idle cheaply otherwise */
   if (active) requestAnimationFrame(mediaFrame);
   else setTimeout(mediaFrame, 1000);
+}
+
+/* Click or drag the progress bar to seek the current media session. */
+function bindSeek(el) {
+  if (!el) return;
+  let dragging = false;
+  const seekTo = (e) => {
+    if (!M.dur) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const pos = clamp((e.clientX - r.left) / r.width, 0, 1) * M.dur;
+    M.pos = pos;
+    M.t0 = Date.now();
+    seekHold = { pos, until: Date.now() + 1200 };
+    upd();
+    bridge.seek(pos);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (!M.dur) return;
+    dragging = true;
+    el.setPointerCapture?.(e.pointerId);
+    seekTo(e);
+    e.preventDefault();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (dragging) seekTo(e);
+  });
+  const end = () => {
+    dragging = false;
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
 }
 
 function upd() {
@@ -920,6 +958,16 @@ bridge.onMedia((d) => {
       } else mediaHold = null;
     }
     const sync = status === d.status;
+    let pos = d.pos;
+    if (sync && sameTrack && !d.new && status === "Playing" && M.status === "Playing") {
+      if (seekHold && now < seekHold.until) pos = seekHold.pos;
+      else {
+        seekHold = null;
+        pos = smoothPos(M.pos + (now - M.t0) / 1000, d.pos, true);
+      }
+    } else {
+      seekHold = null;
+    }
     M = {
       ...M,
       title: d.title,
@@ -927,7 +975,7 @@ bridge.onMedia((d) => {
       album: d.album,
       app: d.app,
       status,
-      ...(sync ? { pos: d.pos, dur: d.dur, t0: now } : {}),
+      ...(sync ? { pos, dur: d.dur, t0: now } : {}),
     };
     if (d.new) {
       M.art = null;

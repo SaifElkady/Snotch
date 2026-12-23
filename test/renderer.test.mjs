@@ -373,6 +373,46 @@ test("radio reconnect guards duplicate failures and reports only while playing",
   assert.doesNotMatch(bar, /radioPhase === "playing" \|\| radioPhase === "buffering"/);
 });
 
+test("Quran radio has a prominent Pray card and appears in Home media", () => {
+  assert.ok(existsSync(new URL("src/assets/quran-radio.svg", root)));
+  assert.match(viewsSource, /class="radiocard" id="radiocard"/);
+  assert.match(viewsSource, /src="assets\/quran-radio\.svg"/);
+  assert.match(viewsSource, /function radioHomeHTML\(/);
+  assert.match(viewsSource, /home: \(\) =>\s*radioActive\(\)/);
+  assert.match(viewsSource, /data-r="stop"/);
+  const status = functionBody(appSource, "radioStatus");
+  assert.match(status, /card\.classList\.toggle\("playing"/);
+  assert.match(status, /if \(\(\$\("#home-radio"\) \? "r" : "m"\) !== want\) show\("home"\)/);
+  assert.match(coreSource, /quranRadioName: "إذاعة القرآن الكريم"/);
+  assert.match(stylesSource, /\.radiocard\.playing \.radioeq i/);
+});
+
+test("media position smooths jitter and the progress bar is seekable", () => {
+  const { ctx } = loadCore();
+  const cases = evalJson(
+    ctx,
+    `return [
+      smoothPos(10, 10.4, true),
+      smoothPos(10, 9.2, true),
+      smoothPos(10, 3, true),
+      smoothPos(10, 9.2, false),
+      smoothPos(10, 12, true),
+    ];`,
+  );
+  assert.deepEqual(cases, [10.4, 10, 3, 9.2, 12]);
+  assert.match(coreSource, /Math\.max\(0, Math\.min\(M\.dur \|\| 1e9/);
+  assert.match(viewsSource, /id="ptrack"/);
+  assert.match(appSource, /function bindSeek\(/);
+  const seek = functionBody(appSource, "bindSeek");
+  assert.match(seek, /bridge\.seek\(pos\)/);
+  assert.match(seek, /seekHold = \{ pos, until: Date\.now\(\) \+ 1200 \}/);
+  assert.match(read("src/js/bridge.js"), /seek\(pos\) \{\s*fire\("media_seek"/);
+  assert.match(libSource, /fn media_seek\(pos: f64\) -> bool/);
+  assert.match(libSource, /media_seek,/);
+  assert.match(read("src-tauri/src/media.rs"), /pub fn seek_current_session/);
+  assert.match(stylesSource, /#ptrack:hover i::after/);
+});
+
 test("Authenticode signs before updater artifacts and workflows check formatting", () => {
   const conf = JSON.parse(read("src-tauri/tauri.conf.json"));
   assert.equal(conf.bundle.windows.signCommand.cmd, "node");

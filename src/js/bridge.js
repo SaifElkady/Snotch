@@ -64,6 +64,11 @@ const bridge = (() => {
       fire("media_key", { key });
     },
 
+    /** Seeks the current media session. @param {number} pos seconds */
+    seek(pos) {
+      fire("media_seek", { pos: +pos || 0 });
+    },
+
     /** @param {string} text */
     copy(text) {
       fire("copy_text", { text: String(text ?? "") });

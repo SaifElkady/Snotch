@@ -389,6 +389,29 @@ fn apply_fg_side_effects(app: &AppHandle, fg: &FgInfo) {
     set_fullscreen_hidden(app, fg.full);
 }
 
+/// Seeks the current media session to `position` seconds.
+/// Returns false when there is no session or the app rejects the seek.
+pub fn seek_current_session(position: f64) -> bool {
+    if !position.is_finite() || position < 0.0 {
+        return false;
+    }
+    let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+        .ok()
+        .and_then(|op| op.join().ok());
+    let Some(manager) = manager else {
+        return false;
+    };
+    let Ok(session) = manager.GetCurrentSession() else {
+        return false;
+    };
+    let ticks = (position * 10_000_000.0).round() as i64;
+    session
+        .TryChangePlaybackPositionAsync(ticks)
+        .ok()
+        .and_then(|op| op.join().ok())
+        .unwrap_or(false)
+}
+
 pub fn spawn_media_worker(app: AppHandle) {
     thread::spawn(move || {
         unsafe {

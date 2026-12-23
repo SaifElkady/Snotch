@@ -28,6 +28,7 @@ const I18N = {
     noMusic: "No music playing",
     previous: "Previous",
     playPause: "Play or pause",
+    playbackPosition: "Playback position",
     next: "Next",
     taskPlaceholder: "Add a task, e.g. Design review 14:00-15:00",
     priority: "Priority",
@@ -74,6 +75,9 @@ const I18N = {
     updReady: "Update ready. Restart to install.",
     updError: "Update failed",
     quranRadio: "Quran Radio",
+    quranRadioName: "Holy Quran Radio",
+    radioStop: "Stop radio",
+    radioLive: "Live",
     radioBuffering: "Buffering…",
     radioPlaying: "Playing",
     radioError: "Radio error",
@@ -129,6 +133,7 @@ const I18N = {
     noMusic: "لا توجد موسيقى قيد التشغيل",
     previous: "السابق",
     playPause: "تشغيل أو إيقاف مؤقت",
+    playbackPosition: "موضع التشغيل",
     next: "التالي",
     taskPlaceholder: "أضف مهمة، مثال: مراجعة التصميم 14:00-15:00",
     priority: "الأولوية",
@@ -174,7 +179,10 @@ const I18N = {
     updDownloading: "جارٍ التنزيل… {p}%",
     updReady: "التحديث جاهز. أعد التشغيل للتثبيت.",
     updError: "فشل التحديث",
-    quranRadio: "إذاعة القرآن",
+    quranRadio: "إذاعة القرآن الكريم",
+    quranRadioName: "إذاعة القرآن الكريم",
+    radioStop: "إيقاف الإذاعة",
+    radioLive: "بث مباشر",
     radioBuffering: "جارٍ التحميل…",
     radioPlaying: "قيد التشغيل",
     radioError: "خطأ في الإذاعة",
@@ -568,6 +576,17 @@ let radioPhase = "stopped",
 function radioRetryDelay(tries) {
   return tries < RADIO_MAX_RETRIES ? 1500 * (tries + 1) : 0;
 }
+/* True while the radio is playing or trying to connect. */
+const radioActive = () => radioPhase === "playing" || radioPhase === "buffering";
+/* Localized label for the current radio phase ("" when stopped). */
+const radioStatusText = () =>
+  radioPhase === "buffering"
+    ? t("radioBuffering")
+    : radioPhase === "playing"
+      ? t("radioPlaying")
+      : radioPhase === "error"
+        ? t("radioError")
+        : "";
 
 /* OLED pixel shift + idle hiding (additive settings keys). */
 const PIXEL_SHIFT_LIMIT = 3,
@@ -627,6 +646,7 @@ let hover = false,
   lastFull = false,
   panelH = -1,
   mediaHold = null,
+  seekHold = null,
   artSeq = 0,
   lastAppStr = null,
   vol = { value: 40, pending: 0, until: 0, hideT: null };
@@ -1033,7 +1053,18 @@ const advancePhase = () => {
 const meter = (ic, n, id) =>
   `<div class="meter"><p><span><i class="fa-solid ${ic}"></i> ${n}</span><b id="l${id}"></b></p><div class="track"><i id="b${id}"></i></div></div>`;
 const curPos = () =>
-  M.status === "Playing" ? Math.min(M.dur || 1e9, M.pos + (Date.now() - M.t0) / 1000) : M.pos;
+  M.status === "Playing"
+    ? Math.max(0, Math.min(M.dur || 1e9, M.pos + (Date.now() - M.t0) / 1000))
+    : M.pos;
+/* Keeps the shown position monotonic for small backwards jitter from the OS
+   session while still accepting real seeks (big jumps) and paused updates. */
+const smoothPos = (shown, next, playing) => {
+  const n = +next;
+  if (!Number.isFinite(n) || n < 0) return shown;
+  if (!playing) return n;
+  if (n < shown && shown - n < 1.5) return shown;
+  return n;
+};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const shortT = (s) => {
   const [h, m] = s.split(":").map(Number);

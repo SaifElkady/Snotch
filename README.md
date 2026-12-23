@@ -10,12 +10,12 @@ A hover-to-open notch for Windows that keeps media, tasks, timers, prayer times,
 
 ## Features
 
-- **Home panel** - now playing controls, current time and date, and the next prayer.
+- **Home panel** - now playing controls with a draggable seek bar, current time and date, and the next prayer.
 - **Tasks** - time-blocked tasks grouped into Happening now, Overdue, Up next, and Anytime; repeating tasks, priorities, snooze, inline edit, and a separate Done card.
 - **Notes** - a small notes card beside the task list.
 - **Timer** - Pomodoro phases (focus, short break, long break) plus a stopwatch.
 - **Prayer times** - offline calculation with selectable city and calculation method, optional 10-minute reminders, and a chime option. Prayer names are shown in both English and Arabic.
-- **Quran radio** - audio-only Quran recitation in the Pray tab with play/pause, Buffering/Playing/Error states, three bounded reconnect attempts plus Retry, and a top-bar indicator while playing.
+- **Quran radio** - audio-only Quran recitation with a prominent Pray-tab card and a matching Home media card while it plays, Buffering/Playing/Error states, three bounded reconnect attempts plus Retry, and a top-bar indicator while playing.
 - **Clipboard history** - local clipboard list with search, pin, pause, clear, and automatic skipping of sensitive-looking content.
 - **Shortcuts** - screenshot, native screen recording (saved to `Videos\Snotch`, with Recording/Stopped/Error states and automatic stop on window close or app exit; video-only), keep awake, lock PC, calculator, and Task Manager.
 - **System** - CPU and memory sparklines, network throughput, storage, battery, and top processes.

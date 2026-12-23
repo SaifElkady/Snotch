@@ -2053,23 +2053,209 @@ li:focus-within .acts button {
   white-space: normal;
   line-height: 1.5;
 }
-.radiorow {
+/* Quran radio: prominent card in the Pray tab. */
+.radiocard {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b2a35e6, #061820e6);
+  border: 1px solid #22d3ee33;
+  box-shadow:
+    0 10px 26px -14px #000c,
+    inset 0 1px 0 #67e8f91a;
+}
+.radiocard::after {
+  content: "";
+  position: absolute;
+  inset: -60% -20% auto auto;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #22d3ee2e, transparent 65%);
+  pointer-events: none;
+}
+.radioart {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 16px;
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 8px 18px -8px #000c;
+}
+.radioart img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.radiolive {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #000a;
+  color: #a5f3fc;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  letter-spacing: 0.3px;
+}
+.radiobody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+}
+.radiotitle {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radioactions {
+  display: flex;
   gap: 8px;
-  margin-top: 10px;
+  align-items: center;
 }
-.radiorow .radio-name {
-  font-size: 12px;
-  font-weight: 600;
+.radioactions .btn {
+  padding: 6px 10px;
 }
-.radiorow .sub {
-  min-width: 64px;
-  text-align: start;
+.radioeq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  color: #67e8f9;
+  opacity: 0.5;
 }
-.radiorow button {
-  padding: 4px 8px;
+.radioart .radioeq {
+  position: absolute;
+  right: 6px;
+  bottom: 7px;
+}
+.radioeq i {
+  width: 3px;
+  height: 30%;
+  border-radius: 2px;
+  background: currentColor;
+}
+.radioeq.big {
+  height: 16px;
+}
+.radiocard.playing .radioeq,
+.radio-np .radioeq {
+  opacity: 1;
+}
+.radiocard.playing .radioeq i,
+.radio-np .radioeq i {
+  animation: radioeq 0.9s ease-in-out infinite;
+}
+.radioeq i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.radioeq i:nth-child(3) {
+  animation-delay: 0.24s;
+}
+.radioeq i:nth-child(4) {
+  animation-delay: 0.36s;
+}
+.radioeq i:nth-child(5) {
+  animation-delay: 0.48s;
+}
+.radiocard.buffering .radioeq i {
+  animation-duration: 1.8s;
+  opacity: 0.6;
+}
+@keyframes radioeq {
+  0%,
+  100% {
+    height: 25%;
+  }
+  50% {
+    height: 95%;
+  }
+}
+
+/* Quran radio shown in the Home media area. */
+.radio-cover {
+  background: #061820;
+}
+.livebadge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #000b;
+  color: #a5f3fc;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.radio-live {
+  gap: 10px;
+}
+.radio-live .track {
+  height: 4px;
+}
+.radio-live .track i {
+  width: 100%;
+  background: linear-gradient(90deg, #0891b2, #67e8f9, #0891b2);
+  background-size: 200% 100%;
+  animation: radiolive 2.2s linear infinite;
+  opacity: 0.85;
+}
+@keyframes radiolive {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Draggable playback position bar. */
+#ptrack {
+  cursor: pointer;
+  height: 6px;
+  position: relative;
+  overflow: visible;
+  touch-action: none;
+}
+#ptrack::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+#ptrack i {
+  transition: none;
+  position: relative;
+}
+#ptrack i::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--fg);
+  box-shadow: 0 2px 6px #0008;
+  transform: translateY(-50%) scale(0);
+  transition: transform 0.15s;
+}
+#ptrack:hover i::after,
+#ptrack:active i::after {
+  transform: translateY(-50%) scale(1);
 }
 @media (max-width: 620px) {
   .mongrid {

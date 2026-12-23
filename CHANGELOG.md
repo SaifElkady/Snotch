@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Quran radio card in the Pray tab with mosque artwork, a live badge, an equalizer, and Retry, plus a matching radio card in the Home media area (artwork, name, live bar, stop) while it plays.
+- Draggable seek bar for external media (`media_seek` → WinRT `TryChangePlaybackPositionAsync`) with a hold that prevents polling from snapping the handle back.
 - Real screenshots and a short demo GIF in `docs/` linked from the README.
 - Formatting checks (`cargo fmt --check` and Prettier) in CI and the release workflow.
 - Authenticode signing inside the Tauri build through `bundle.windows.signCommand` and `scripts/sign-windows.mjs` (no-op without certificate secrets), so the installer is final before the updater `.sig` is generated.
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Quran radio ignores duplicate `error`/`stalled`/play failures for the same retry, shows the top-bar indicator only while actually playing, and stops on both `pagehide` and `beforeunload`.
 - Radio retry attempts reset on a fresh user play or when playback resumes.
+- The media progress bar no longer lags or appears stuck: the width transition was removed from the live bar, the position is clamped to the track duration, and small backwards jitter from the OS session is smoothed out.
 
 ## [2.0.0] - 2026-12-23
 

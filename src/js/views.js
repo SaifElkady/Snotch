@@ -46,17 +46,29 @@ function monView() {
     </section>
     </div>`;
 }
+/* Home media card while the in-app Quran radio is playing/buffering. */
+function radioHomeHTML() {
+  return `<div class="np radio-np" id="home-radio">
+    <div class="cover radio-cover"><img class="on" src="assets/quran-radio.svg" alt=""><span class="livebadge"><i class="fa-solid fa-tower-broadcast"></i> ${t("radioLive")}</span></div>
+    <div class="meta"><div class="app"><i class="fa-solid fa-mosque"></i> ${t("quranRadio")}</div><div class="ttl">${t("quranRadioName")}</div><div class="sub" id="homerstatus">${radioStatusText()}</div>
+    <div class="prog radio-live"><span class="radioeq big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><div class="track"><i></i></div></div>
+    <div class="ctl"><button class="fx big" data-r="toggle" aria-label="${t("playPause")}"><i id="rpp" class="fa-solid ${radioActive() ? "fa-pause" : "fa-play"}"></i></button>
+    <button class="fx" data-r="stop" aria-label="${t("radioStop")}"><i class="fa-solid fa-stop"></i></button></div></div></div>
+    <div class="strip"><b id="clk"></b><span class="sub" id="dt"></span><div class="chip" id="nx" hidden></div></div>`;
+}
 const V = {
   home: () =>
-    M.title
-      ? `<div class="np"><div class="volpop" id="volpop" aria-hidden="true"><i id="volic" class="fa-solid fa-volume-high"></i><div class="track"><i id="volbar"></i></div><span id="volpct">0%</span></div><div class="cover"><i class="fa-solid fa-music"></i><img id="cimg"></div>
+    radioActive()
+      ? radioHomeHTML()
+      : M.title
+        ? `<div class="np"><div class="volpop" id="volpop" aria-hidden="true"><i id="volic" class="fa-solid fa-volume-high"></i><div class="track"><i id="volbar"></i></div><span id="volpct">0%</span></div><div class="cover"><i class="fa-solid fa-music"></i><img id="cimg"></div>
     <div class="meta"><div class="app" id="app"></div><div class="ttl" id="ttl"></div><div class="sub" id="artist"></div>
-    <div class="prog"><span id="p0" dir="ltr">0:00</span><div class="track"><i id="pf"></i></div><span id="p1" dir="ltr">--:--</span></div>
+    <div class="prog"><span id="p0" dir="ltr">0:00</span><div class="track" id="ptrack" role="slider" aria-label="${t("playbackPosition")}"><i id="pf"></i></div><span id="p1" dir="ltr">--:--</span></div>
     <div class="ctl"><button class="fx" data-m="prev" aria-label="${t("previous")}"><i class="fa-solid fa-backward-step"></i></button>
     <button class="fx big" data-m="play" aria-label="${t("playPause")}"><i id="pp" class="fa-solid fa-play"></i></button>
     <button class="fx" data-m="next" aria-label="${t("next")}"><i class="fa-solid fa-forward-step"></i></button></div></div></div>
     <div class="strip"><b id="clk"></b><span class="sub" id="dt"></span><div class="chip" id="nx" hidden></div></div>`
-      : `<div class="strip" style="margin-top:0"><b id="clk" style="font-size:34px"></b><span class="sub" id="dt"></span><div class="chip" id="nx" hidden></div></div><p class="empty" style="margin:18px 0 4px">${t("noMusic")}</p>`,
+        : `<div class="strip" style="margin-top:0"><b id="clk" style="font-size:34px"></b><span class="sub" id="dt"></span><div class="chip" id="nx" hidden></div></div><p class="empty" style="margin:18px 0 4px">${t("noMusic")}</p>`,
   tasks:
     () => `<form class="add" id="tf"><input type="text" id="tt" placeholder="${t("taskPlaceholder")}" autocomplete="off">
     <button type="button" class="btn fx" id="tp" aria-label="${t("priority")}"><i class="${PI[0]}"></i></button><button type="button" class="btn fx rep" id="tr" aria-label="${esc(t("repeatLabel", { name: repeatName(draftR) }))}"><i class="fa-solid fa-repeat"></i><span id="trl">${repeatName(draftR)}</span></button><button class="btn fx" aria-label="${t("addTask")}"><i class="fa-solid fa-plus"></i></button></form>
@@ -84,7 +96,11 @@ const V = {
       )
       .join("")}</ul>
     <div class="sub pray-foot">${sr ? `${t("sunrise")} ${mm(sr.m)} · ` : ""}${esc(hijri())} · <span lang="${isArabic(placeName()) ? "ar" : "en"}" dir="auto">${esc(placeName())}</span></div>
-    <div class="radiorow"><button class="btn fx" id="rdb" aria-label="${t("quranRadio")}"><i class="fa-solid fa-play"></i></button><span class="radio-name">${t("quranRadio")}</span><span class="sub" id="rdstatus"></span><button class="btn fx" id="rdr" hidden><i class="fa-solid fa-rotate-right"></i> ${t("retry")}</button></div>`;
+    <div class="radiocard" id="radiocard">
+      <div class="radioart"><img src="assets/quran-radio.svg" alt=""><span class="radiolive"><i class="fa-solid fa-tower-broadcast"></i> ${t("radioLive")}</span><span class="radioeq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="radiobody"><div class="radiotitle">${t("quranRadioName")}</div><div class="sub" id="rdstatus">${radioStatusText()}</div></div>
+      <div class="radioactions"><button class="btn fx" id="rdb" aria-label="${t("playPause")}"><i class="fa-solid fa-play"></i></button><button class="btn fx" id="rdr" hidden><i class="fa-solid fa-rotate-right"></i> ${t("retry")}</button></div>
+    </div>`;
   },
   clip: () =>
     `<div class="cliphead"><div class="clipsearch"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="cq" placeholder="${t("clipSearch")}" value="${esc(clipQuery)}" autocomplete="off" spellcheck="false"></div><button class="btn fx ${clipPaused ? "on" : ""}" id="cpz" title="${clipPaused ? t("clipResumeBtn") : t("clipPauseBtn")}"><i class="fa-solid ${clipPaused ? "fa-play" : "fa-pause"}"></i> ${clipPaused ? t("clipResumeBtn") : t("clipPauseBtn")}</button><button class="btn fx" id="cclr"><i class="fa-solid fa-trash-can"></i> ${t("clearAll")}</button></div><div id="cliplist"></div>`,
@@ -241,6 +257,12 @@ function togglePicker(kind, trigger) {
 const B = {
   home() {
     view.onclick = (e) => {
+      const r = e.target.closest("[data-r]");
+      if (r) {
+        if (r.dataset.r === "stop" || radioActive()) radioStop();
+        else radioStart();
+        return;
+      }
       const b = e.target.closest("[data-m]");
       if (!b) return;
       const m = b.dataset.m;
@@ -253,6 +275,7 @@ const B = {
         upd();
       }
     };
+    bindSeek($("#ptrack"));
   },
   tasks() {
     drawTasks();
