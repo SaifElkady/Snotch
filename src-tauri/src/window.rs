@@ -188,22 +188,41 @@ pub fn set_fullscreen_hidden(app: &AppHandle, on: bool) {
 /// Tauri's set_ignore_cursor_events(true) does not forward mouse moves like Electron's
 /// { forward: true }, so cursor polling is the hover transport whenever the window is shown.
 pub fn spawn_cursor_poll(app: AppHandle) {
-    thread::spawn(move || loop {
-        thread::sleep(Duration::from_millis(50));
-        let state = app.state::<AppState>();
-        if state.is_quitting() {
-            break;
+    thread::spawn(move || {
+        // Emit on movement only (plus a slow keep-alive): idle IPC drops from 20/s to ~0.
+        let mut last: Option<(f64, f64, std::time::Instant)> = None;
+        loop {
+            thread::sleep(Duration::from_millis(50));
+            let state = app.state::<AppState>();
+            if state.is_quitting() {
+                break;
+            }
+            if state.fs_hidden.load(Ordering::SeqCst) {
+                continue;
+            }
+            let mut pt = POINT::default();
+            if unsafe { GetCursorPos(&mut pt) }.is_err() {
+                continue;
+            }
+            let (win_x, win_y, scale) = *state
+                .cursor_rect
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let (x, y) = bounds::cursor_relative(pt.x, pt.y, win_x, win_y, scale);
+            let now = std::time::Instant::now();
+            let emit = match last {
+                None => true,
+                Some((lx, ly, at)) => {
+                    (x - lx).abs() > 0.4
+                        || (y - ly).abs() > 0.4
+                        || now.duration_since(at) >= Duration::from_millis(500)
+                }
+            };
+            if emit {
+                last = Some((x, y, now));
+                let _ = app.emit("cursor-position", serde_json::json!({ "x": x, "y": y }));
+            }
         }
-        if state.fs_hidden.load(Ordering::SeqCst) {
-            continue;
-        }
-        let mut pt = POINT::default();
-        if unsafe { GetCursorPos(&mut pt) }.is_err() {
-            continue;
-        }
-        let (win_x, win_y, scale) = *state.cursor_rect.lock().unwrap_or_else(|e| e.into_inner());
-        let (x, y) = bounds::cursor_relative(pt.x, pt.y, win_x, win_y, scale);
-        let _ = app.emit("cursor-position", serde_json::json!({ "x": x, "y": y }));
     });
 }
 

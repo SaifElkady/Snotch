@@ -1806,9 +1806,19 @@ li:focus-within .acts button {
 }
 .setcards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   align-items: stretch;
+}
+@media (max-width: 1000px) {
+  .setcards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .setcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .scard {
   min-width: 0;
@@ -1899,6 +1909,13 @@ li:focus-within .acts button {
   font-size: 12px;
   border-radius: 11px;
   background: var(--surf2);
+}
+.aboutlinks {
+  margin-top: auto;
+}
+.aboutlinks .btn {
+  flex: 1;
+  justify-content: center;
 }
 .setfield .btn[disabled] {
   opacity: 0.4;
