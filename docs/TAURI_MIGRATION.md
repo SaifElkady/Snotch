@@ -324,6 +324,40 @@ The Electron baseline is no longer measurable: Electron was removed from the rep
 - The end-to-end update (an installed older build checking, downloading, and installing from a published release) needs a published release and cannot be done without the maintainer's approval.
 - Authenticode signing remains optional and needs a certificate (Phase 8).
 
+## Post-migration fix — Hover hit-testing
+
+### Problem
+
+After expanding, moving the pointer into the right side (or most of the lower panel) closed the notch, and other interior pointer moves near the open panel edges could do the same.
+
+### Root cause
+
+Win32 caches the hit-test region of a `WS_EX_LAYERED` window and does not recompute it when the window is resized (even with `SWP_FRAMECHANGED`). The native rectangle grew from the collapsed `1225×123` physical strip to `1225×625` for Home (`1600×896` for Settings), but `WindowFromPoint` still reported Snotch only inside the old ~123 px-tall strip; points below that resolved to the window underneath. WebView2 then received a spurious `mouseleave` while the pointer was visibly inside the open panel, closing it. The earlier zone-padding and close-delay tweaks did not address this because the native window never saw the pointer events.
+
+Toggling `WS_EX_LAYERED` off and on with `SWP_FRAMECHANGED` forces USER32 to recompute the hit-test bounds for the current window rectangle. Tao's `set_size`/`set_position` also use `SWP_ASYNCWINDOWPOS`, so a refresh triggered by the same IPC could run before the new size landed.
+
+### Changed
+
+- **`src-tauri/src/window.rs`**:
+  - `apply_bounds` drives the position/size synchronously via `SetWindowPos` (keeping the Tauri calls only as a fallback) and then refreshes the layered region, so the hit-test bounds match the final rectangle immediately. This also covers resizes while already interactive (Home → Settings).
+  - `refresh_layered_region` toggles `WS_EX_LAYERED` off/on with `SWP_FRAMECHANGED`; `set_ignore_cursor(false)` calls it when the window becomes interactive.
+  - `cursor_ex_style` is a pure helper for the style bits (ignored = `WS_EX_LAYERED | WS_EX_TRANSPARENT`, interactive = layered without transparent) with a unit test. Click-through while ignored and transparent glass rendering are unchanged.
+- **`src/js/app.js`**: `leaveHover` now owns the shared leave path used by both zone exit and document `mouseleave`; `mouseleave` defers the close by the same 240 ms grace period instead of closing immediately and stopping cursor tracking. This is defense-in-depth for transient pointer leaves, not a substitute for the native fix.
+
+### Verification
+
+- Runtime probe against the signed release build (real cursor via Win32 `SetCursorPos`, native hit-tests via `WindowFromPoint`, renderer state via CDP): **24/24 checks passed**.
+  - Collapsed window hit-test is click-through (`ex=0xC0138`) before opening and after closing.
+  - Open Home (`980×500` CSS / `1225×625` physical) hit-testing covers the full window: 208/208 sampled points, with 0 misses (previously 87 misses starting at the old `y=123` boundary).
+  - Real-cursor moves to right-mid, right-edge, bottom-center, left-mid, top-right, and a multi-hop path across the panel stay open (`hover=true`, `open`).
+  - Leaving closes, shrinks to 123 px, and restores click-through at the old location.
+  - Switching to Settings resizes to `1600×896` physical and its full window passes hit-testing; right-bottom hover stays open. Leaving Settings closes/shrinks/click-through, and reopening Home succeeds with 224/224 hit-test points.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` → 31 passed, 1 ignored; `cargo fmt --check` clean.
+- `npm run test:renderer` → 13 passed (includes the new `mouseleave` regression test); `npm run lint`, `npm run format:check`, `npm run check:source` clean.
+- `npm run tauri:build` signed dry run (key read from `%USERPROFILE%\.tauri\snotch.key`, empty password) → `Snotch_2.0.0_x64-setup.exe` (4.25 MiB) + `.exe.sig`.
+- Open-panel screenshot after the fix confirms the glass/transparent island still renders without a background rectangle.
+- Idle spot check after the fix: 7 processes, 383.9 MB RAM, 8.75% of one core (warmup 8 s, 20 s window).
+
 ## Open items needing user action
 
 - GitHub Actions secrets for updater signing (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) — private key generated locally at `%USERPROFILE%\.tauri\snotch.key`, never committed.

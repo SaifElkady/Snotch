@@ -108,6 +108,13 @@ This checklist tracks the Electron → Tauri 2 migration. An item is ticked only
 - [x] Required repository secrets and release procedure documented. _(See `docs/RELEASE_CHECKLIST.md` and `docs/CODE_SIGNING.md`.)_
 - [x] Updater artifacts/signature paths verified (local dry check; no publish without approval). _(Signed NSIS build produced `Snotch_2.0.0_x64-setup.exe.sig`; workflow accepts either `.exe.sig` or `.nsis.zip.sig`.)_
 
+## Post-migration hardening — hover hit-testing
+
+- [x] Expanded notch stays open when the pointer moves anywhere inside it (right side, edges, bottom, left, multi-hop paths), verified with a real cursor on the release build. _(Root cause: USER32 cached the `WS_EX_LAYERED` hit-test region from the collapsed rectangle; fixed with synchronous resize + layered-region refresh in `window.rs`.)_
+- [x] Resize while already open (Home → Settings) refreshes hit-testing; leaving Settings closes/shrinks/restores click-through, and Home reopens correctly.
+- [x] Collapsed/closed window stays click-through outside the island, and glass transparency renders unchanged.
+- [x] Renderer `mouseleave` uses the shared 240 ms leave delay instead of an immediate close. _(Regression test in `test/renderer.test.mjs`.)_
+
 ## Cross-cutting constraints
 
 - [x] No new runtime Electron npm dependencies.
