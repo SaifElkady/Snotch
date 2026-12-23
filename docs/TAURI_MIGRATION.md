@@ -343,7 +343,7 @@ Toggling `WS_EX_LAYERED` off and on with `SWP_FRAMECHANGED` forces USER32 to rec
   - `apply_bounds` drives the position/size synchronously via `SetWindowPos` (keeping the Tauri calls only as a fallback) and then refreshes the layered region, so the hit-test bounds match the final rectangle immediately. This also covers resizes while already interactive (Home → Settings).
   - `refresh_layered_region` toggles `WS_EX_LAYERED` off/on with `SWP_FRAMECHANGED`; `set_ignore_cursor(false)` calls it when the window becomes interactive.
   - `cursor_ex_style` is a pure helper for the style bits (ignored = `WS_EX_LAYERED | WS_EX_TRANSPARENT`, interactive = layered without transparent) with a unit test. Click-through while ignored and transparent glass rendering are unchanged.
-- **`src/js/app.js`**: `leaveHover` now owns the shared leave path used by both zone exit and document `mouseleave`; `mouseleave` defers the close by the same 240 ms grace period instead of closing immediately and stopping cursor tracking. This is defense-in-depth for transient pointer leaves, not a substitute for the native fix.
+- **`src/js/app.js`**: `leaveHover` now owns the shared leave path used by both zone exit and document `mouseleave`; `mouseleave` defers the close by the same 80 ms grace period instead of closing immediately and stopping cursor tracking. This is defense-in-depth for transient pointer leaves, not a substitute for the native fix.
 
 ### Verification
 

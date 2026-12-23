@@ -427,7 +427,7 @@ test("mouseleave uses the shared hover leave delay instead of an immediate close
   assert.match(leave, /inside = false/);
   assert.match(leave, /bridge\.ignore\(true\)/);
   assert.match(leave, /ht = setTimeout\(/);
-  assert.match(leave, /\b240\b/);
+  assert.match(leave, /\b80\b/);
   assert.match(
     functionBody(appSource, "trackHover"),
     /else if \(!z && inside\) \{\s*leaveHover\(\);\s*\}/,

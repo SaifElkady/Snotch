@@ -768,7 +768,7 @@ function leaveHover() {
     hover = false;
     open();
     bridge.watchCursor(false);
-  }, 240);
+  }, 80);
 }
 function trackHover(x, y) {
   markActivity();
