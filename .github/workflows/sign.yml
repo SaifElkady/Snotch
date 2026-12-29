@@ -62,7 +62,7 @@ jobs:
           if ($status.Status -ne "Valid") { throw "Installer signature is not valid: $($status.Status)" }
 
       - name: Upload signed installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: snotch-signed
           if-no-files-found: ignore
